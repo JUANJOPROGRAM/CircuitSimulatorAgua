@@ -419,7 +419,7 @@ public sealed partial class EscenaTanque
         var a2 = a + d.DirA * la;
         var b2 = b + d.DirB * lb;
         var ruta = Forma.Codos([a2, .. d.Via!(a2, b2), b2], 3.2f);
-        f.Tubo(ruta, d.Radio, 6, false);
+        f.Tubo(ruta, d.Radio, 12, false);
         sel.Tubo(ruta, MathF.Max(d.Radio * 2.2f, 1.6f), 5, false);
         AgregarExtremo(sel, a, d.DirA, d.TA, la);
         AgregarExtremo(sel, b, d.DirB, d.TB, lb);

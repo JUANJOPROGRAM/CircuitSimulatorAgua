@@ -147,7 +147,7 @@ public sealed class Simulador
         // 24 h previas con el perfil del escenario, para poder predecir desde el inicio.
         var h0 = new DateTime(Reloj.Year, Reloj.Month, Reloj.Day, Reloj.Hour, 0, 0);
         for (int k = 24; k >= 1; k--) _consumoHora.Add(_consumo * FraccionConsumoHora(h0.AddHours(-k)));
-        BombaEncendida = false; TiempoBaselineH = TiempoMLH = TiempoRealH = null;
+        BombaEncendida = false; TiempoBaselineH = TiempoMLH = TiempoSinRedH = TiempoRealH = null;
         Refrescar(true);
     }
 
@@ -187,6 +187,11 @@ public sealed class Simulador
     public string[] LineasLcd { get; private set; } = Array.Empty<string>();
     public double? TiempoBaselineH { get; private set; }
     public double? TiempoMLH { get; private set; }
+    /// <summary>
+    /// Autonomía según la IA: misma ec. (6), pero sin ingreso de la red (ê = 0). Solo se calcula cuando, con el horario previsto, el
+    /// tanque no llega a vaciarse (<see cref="TiempoMLH"/> null); así siempre hay una fecha que mostrar.
+    /// </summary>
+    public double? TiempoSinRedH { get; private set; }
     /// <summary>Vaciado "real": se simula hacia adelante la verdad física con el escenario (sin ruido). Se recalcula como mucho 1 vez por hora simulada.</summary>
     public double? TiempoRealH { get; private set; }
     public bool EcoFalso { get; private set; }
@@ -414,16 +419,19 @@ public sealed class Simulador
         _tiemposSucios = true;
         RecalcularTiempos();
         _historial.Add(new Muestra(Reloj, NivelRealM, NivelMedidoM, _volReal, VolumenMedidoL, CaudalNetoLmin,
-            BombaEncendida, TiempoBaselineH, TiempoMLH));
+            BombaEncendida, TiempoBaselineH, TiempoMLH, TiempoSinRedH));
         if (_historial.Count > MaxMuestras) _historial.RemoveRange(0, _historial.Count - MaxMuestras);
     }
 
     // ---------------- Tiempo hasta el vaciado ----------------
+    private const int HorizonteSinRedH = 30 * 24;
+
     private void RecalcularTiempos()
     {
         if (_tiemposSucios)
         {
             _tiemposSucios = false;
+            TiempoSinRedH = null;
             if (!Esp32Ok || VolumenMedidoL is not double v) { TiempoBaselineH = null; TiempoMLH = null; }
             else
             {
@@ -437,6 +445,9 @@ public sealed class Simulador
                     var t0 = new DateTime(Reloj.Year, Reloj.Month, Reloj.Day, Reloj.Hour, 0, 0);
                     TiempoMLH = Prediccion.TiempoML(_modelo, t0, v, vMin, cap, _consumoHora, _horario.HayServicio,
                         _p.CaudalBombaLh, escala);
+                    if (TiempoMLH is null)
+                        TiempoSinRedH = Prediccion.TiempoML(_modelo, t0, v, vMin, cap, _consumoHora, _ => false,
+                            _p.CaudalBombaLh, escala, HorizonteSinRedH);
                 }
             }
         }

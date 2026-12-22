@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, NumberBox> _parametros = [];
     private readonly Dictionary<Componente, TextBlock> _nombresComponente = [];
     private readonly AlarmaSonora _alarma = new();
+    private readonly UpdateManager _actualizaciones = new();
     private ComboBox _forma = null!;
     private double _velocidad = 60, _ultimoRebose, _acumPanel;
     private bool _pausa, _sincronizando, _guiaMostrada;
@@ -54,6 +55,17 @@ public sealed partial class MainWindow : Window
         if (File.Exists(ico)) AppWindow.SetIcon(ico);
 
         ConstruirBarraLateral();
+        _actualizaciones.Cambio += MostrarActualizacion;
+        MostrarActualizacion();
+        if (_actualizaciones.TakeUpdatedNotice() is { } version)
+        {
+            AvisoVersion.Severity = InfoBarSeverity.Success;
+            AvisoVersion.Title = $"Actualizada a la {version}";
+            AvisoVersion.Message = "Ya estás usando la versión nueva.";
+            AvisoVersionBoton.Visibility = Visibility.Collapsed;
+            AvisoVersion.IsOpen = true;
+        }
+        _actualizaciones.Start();
         Vista.Describir = Describir;
         Vista.Listo += async (_, _) =>
         {
@@ -154,7 +166,8 @@ public sealed partial class MainWindow : Window
 
     private void MostrarPronostico()
     {
-        // Sin ESP32 (o mal conectado) no hay predicción; si la hay, null significa que no se vacía en 7 días (horizonte de la ec. 6).
+        // Sin ESP32 (o mal conectado) no hay predicción. Si con el horario de la red el tanque no llega a vaciarse, se muestra
+        // la autonomía que calcula la IA: cuándo se vaciaría si dejara de llegar agua. Así siempre hay una fecha.
         var esp32Ok = _sim.Presente(Componente.Esp32) && _sim.Conexiones.Where(c => c.Componente == Componente.Esp32).All(c => c.Correcta);
         var hayPrediccion = _sim.TiempoBaselineH is not null || esp32Ok;
         if (!hayPrediccion)
@@ -164,16 +177,29 @@ public sealed partial class MainWindow : Window
         }
         else if (_sim.TiempoMLH is { } ml)
         {
-            TMlFecha.Text = Fecha(ml);
-            TMlText.Text = $"dentro de {Horas(ml)}";
+            (TMlFecha.Text, var falta) = FechaIa(ml);
+            TMlText.Text = ml <= 0 ? "ya llegó a la reserva mínima" : $"en {falta}, con el horario de agua previsto";
+        }
+        else if (_sim.TiempoSinRedH is { } sinRed)
+        {
+            (TMlFecha.Text, var falta) = FechaIa(sinRed);
+            TMlText.Text = $"en {falta}, si no llega agua de la red";
         }
         else
         {
-            TMlFecha.Text = "No en 7 días";
-            TMlText.Text = "el agua de la red lo rellena a tiempo";
+            TMlFecha.Text = "Más de 30 días";
+            TMlText.Text = "casi no se está gastando agua";
         }
         TRefText.Text = _sim.TiempoBaselineH is { } b ? $"{Fecha(b)} ({Horas(b)})" : "—";
-        TRealText.Text = _sim.TiempoRealH is { } r ? $"{Fecha(r)} ({Horas(r)})" : "no se vacía en 7 días";
+        TRealText.Text = _sim.TiempoRealH is { } r ? $"{Fecha(r)} ({Horas(r)})" : "no se vacía, la red lo rellena";
+    }
+
+    /// <summary>La IA predice por horas completas: la fecha se cuenta desde el inicio de la hora actual, sin minutos inventados.</summary>
+    private (string Fecha, string Falta) FechaIa(double horas)
+    {
+        if (horas <= 0) return ("Ahora", "");
+        var fin = _sim.Reloj.Date.AddHours(_sim.Reloj.Hour + horas);
+        return ($"{fin:ddd dd/MM HH:mm}", Horas((fin - _sim.Reloj).TotalHours));
     }
 
     /// <summary>Fecha y hora simuladas en que se vaciaría el tanque, p. ej. "mié 09/09 · 18:40".</summary>
@@ -228,6 +254,33 @@ public sealed partial class MainWindow : Window
     }
 
     private async void ComoFunciona_Click(object sender, RoutedEventArgs e) => await Guia.MostrarAsync(Content.XamlRoot);
+
+    // ---- Actualizaciones ------------------------------------------------------------------------------------------
+
+    private void MostrarActualizacion()
+    {
+        VersionText.Text = $"Versión instalada: {_actualizaciones.CurrentVersion}";
+        VersionEstadoText.Text = _actualizaciones.StatusText;
+        BuscarVersionBoton.IsEnabled = !_actualizaciones.IsChecking;
+        ActualizarBoton.Content = _actualizaciones.UpdateActionText;
+        ActualizarBoton.Visibility = _actualizaciones.HasUpdate ? Visibility.Visible : Visibility.Collapsed;
+        // Mientras se comprueba no se toca el aviso: si el usuario lo cerró, no reaparece hasta la siguiente comprobación.
+        if (!_actualizaciones.HasUpdate || _actualizaciones.IsChecking) return;
+        AvisoVersion.Severity = InfoBarSeverity.Informational;
+        AvisoVersion.Title = $"Versión {_actualizaciones.Release!.Version} disponible";
+        AvisoVersion.Message = "";
+        AvisoVersionBoton.Visibility = Visibility.Visible;
+        AvisoVersion.IsOpen = true;
+    }
+
+    private async void BuscarVersion_Click(object sender, RoutedEventArgs e) => await _actualizaciones.CheckAsync(manual: true);
+
+    private async void Actualizar_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_actualizaciones.HasUpdate) return;
+        try { await new UpdateDialog(_actualizaciones) { XamlRoot = Content.XamlRoot, RequestedTheme = ElementTheme.Dark }.ShowAsync(); }
+        catch (Exception exception) { ErrorLog.Write("Diálogo de actualización", exception); } // Ya había otro diálogo abierto.
+    }
 
     private void VerCodigo_Click(object sender, RoutedEventArgs e) => Pestanas.SelectedItem = TabCodigo;
 
@@ -325,14 +378,14 @@ public sealed partial class MainWindow : Window
         (w, h) = (GraficoTiempo.ActualWidth, GraficoTiempo.ActualHeight);
         if (w < 10 || h < 30) return;
         hg = h - eje;
-        var valores = muestras.SelectMany(m => new[] { m.TiempoBaselineH, m.TiempoMLH }).OfType<double>().ToList();
+        var valores = muestras.SelectMany(m => new[] { m.TiempoBaselineH, m.TiempoMLH ?? m.TiempoSinRedH }).OfType<double>().ToList();
         var maxH = valores.Count > 0 ? Math.Clamp(valores.Max() * 1.1, 6, 200) : 48;
         double Yt(double horas) => hg - Math.Clamp(horas / maxH, 0, 1) * hg;
         Cuadricula(GraficoTiempo, w, hg, desde);
         Texto(GraficoTiempo, 4, 2, $"{maxH:F0} h");
         Texto(GraficoTiempo, 4, hg / 2 + 2, $"{maxH / 2:F0} h");
         var baseline = muestras.Select(m => (X(m.Reloj), m.TiempoBaselineH is { } b ? Yt(b) : (double?)null)).ToList();
-        var ml = muestras.Select(m => (X(m.Reloj), m.TiempoMLH is { } t ? Yt(t) : (double?)null)).ToList();
+        var ml = muestras.Select(m => (X(m.Reloj), (m.TiempoMLH ?? m.TiempoSinRedH) is { } t ? Yt(t) : (double?)null)).ToList();
         GraficoTiempo.Children.Add(Area(ml, hg, "#B07CFF"));
         GraficoTiempo.Children.Add(Serie(baseline, "#FFB020", 1.8));
         GraficoTiempo.Children.Add(Serie(ml, "#B07CFF", 2.4));

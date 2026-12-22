@@ -23,7 +23,7 @@ namespace AguaTanques.Rendering;
 /// </summary>
 public sealed class RenderizadorTanque : IDisposable
 {
-    private const uint ShadowSize = 2048, Samples = 4;
+    private const uint ShadowSize = 4096, Samples = 4;
     private const Format Hdr = Format.R16G16B16A16_Float;
     private static readonly Vector3 Key = Vector3.Normalize(new Vector3(-.50f, .95f, .85f));
 
@@ -99,7 +99,7 @@ public sealed class RenderizadorTanque : IDisposable
             _frame = ConstantBuffer<FrameData>();
             _object = ConstantBuffer<ObjectData>();
             _post = ConstantBuffer<PostData>();
-            _smooth = Sampler(Filter.Anisotropic, 8);
+            _smooth = Sampler(Filter.Anisotropic, 16, -.5f);
             _clamp = Sampler(Filter.MinMagMipLinear, 1);
             _compare = Sampler(Filter.ComparisonMinMagLinearMipPoint, 1);
             _solid = Own(_device.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid)
@@ -241,10 +241,14 @@ public sealed class RenderizadorTanque : IDisposable
     {
         PrepararPiezas();
         var (width, height) = (_colorTexture!.Description.Width, _colorTexture.Description.Height);
-        var light = Matrix4x4.CreateLookAt(Key * 8, Vector3.Zero, Vector3.UnitY) * Matrix4x4.CreateOrthographic(7.5f, 7.5f, 2, 14);
+        // Al acercarse, el mapa de sombras cubre solo lo que se ve: así las sombras también salen nítidas.
+        const float ladoSombra = 7.5f;
+        var visible = MathF.Max(_scene.Width, _scene.Height) / _scene.PixelsPerUnit;
+        var lado = Math.Clamp(visible * 1.5f, .8f, ladoSombra);
+        var light = Matrix4x4.CreateLookAt(Key * 8, Vector3.Zero, Vector3.UnitY) * Matrix4x4.CreateOrthographic(lado, lado, 2, 14);
         Update(_frame, new FrameData
         {
-            View = _scene.ViewProjection, Light = light, Eye = new Vector4(0, 0, EscenaTanque.CameraDistance, 1), Key = new Vector4(Key, 0),
+            View = _scene.ViewProjection, Light = light, Eye = new Vector4(0, 0, EscenaTanque.CameraDistance, 1), Key = new Vector4(Key, lado / ladoSombra),
             Corte = _scene.PlanoCorte
         });
 
@@ -297,7 +301,7 @@ public sealed class RenderizadorTanque : IDisposable
         _context.OMSetDepthStencilState(_depthOff);
         _context.PSSetSampler(0, _clamp);
         var (w, h) = (Math.Max(1, width / 4), Math.Max(1, height / 4));
-        var spread = Math.Clamp(_scene.PixelsPerUnit * width / _scene.Width / 4 * .022f, .4f, 4);
+        var spread = Math.Clamp(_scene.PixelsPerUnit * width / _scene.Width / 4 * .022f, .4f, 1.4f); // más separación entre muestras deja rayas al acercarse
         Pass(_bright, _haloA!, _resolved!, null, w, h, new Vector4(1f / width, 1f / height, 0, 0));
         Pass(_blur, _haloB!, _haloAView!, null, w, h, new Vector4(spread / w, 0, 0, 0));
         Pass(_blur, _haloA!, _haloBView!, null, w, h, new Vector4(0, spread / h, 0, 0));
@@ -356,11 +360,13 @@ public sealed class RenderizadorTanque : IDisposable
 
     private ID3D11ShaderResourceView Texture(Drawing drawing)
     {
-        var (width, height) = ((uint)drawing.Width, (uint)drawing.Height);
+        // Se dibuja a drawing.Escala píxeles por unidad (los PPP hacen el escalado: el texto se traza de nuevo, no se estira).
+        var escala = Math.Clamp(drawing.Escala, 1, Math.Max(1, 8192 / Math.Max(drawing.Width, drawing.Height)));
+        var (width, height) = ((uint)(drawing.Width * escala), (uint)(drawing.Height * escala));
         using var canvas = _device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, width, height, 1, 1, BindFlags.RenderTarget | BindFlags.ShaderResource));
         using (var surface = canvas.QueryInterface<IDXGISurface>())
         using (var target = _d2d.CreateDxgiSurfaceRenderTarget(surface, new RenderTargetProperties(
-            new Vortice.DCommon.PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied)) { DpiX = 96, DpiY = 96 }))
+            new Vortice.DCommon.PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied)) { DpiX = 96 * escala, DpiY = 96 * escala }))
         using (var painter = new Painter(_d2d, _dwrite, target))
         {
             target.TextAntialiasMode = Vortice.Direct2D1.TextAntialiasMode.Grayscale;
@@ -381,8 +387,8 @@ public sealed class RenderizadorTanque : IDisposable
     private static ReadOnlyMemory<byte> Compile(string source, string entry, string profile) =>
         Compiler.Compile(source, entry, "Shaders.hlsl", profile, ShaderFlags.OptimizationLevel3);
 
-    private ID3D11SamplerState Sampler(Filter filter, uint anisotropy) => Own(_device.CreateSamplerState(new SamplerDescription(
-        filter, TextureAddressMode.Clamp, 0, anisotropy, ComparisonFunction.LessEqual, 0, float.MaxValue)));
+    private ID3D11SamplerState Sampler(Filter filter, uint anisotropy, float sesgo = 0) => Own(_device.CreateSamplerState(new SamplerDescription(
+        filter, TextureAddressMode.Clamp, sesgo, anisotropy, ComparisonFunction.LessEqual, 0, float.MaxValue)));
 
     private ID3D11Buffer ConstantBuffer<T>() where T : unmanaged =>
         Own(_device.CreateBuffer((uint)Unsafe.SizeOf<T>(), BindFlags.ConstantBuffer));

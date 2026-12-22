@@ -18,7 +18,11 @@ internal readonly record struct Rgb(byte R, byte G, byte B)
 }
 
 /// <summary>Imagen que se dibuja por código en la tarjeta gráfica.</summary>
-internal sealed record Drawing(int Width, int Height, Action<Painter> Paint);
+internal sealed record Drawing(int Width, int Height, Action<Painter> Paint)
+{
+    /// <summary>Píxeles reales por unidad de dibujo. El arte es vectorial: a mayor escala, letras más nítidas con el mismo diseño.</summary>
+    public int Escala { get; init; } = 1;
+}
 
 /// <summary>Dibujo vectorial con Direct2D: trazados en notación SVG, degradados y texto.</summary>
 internal sealed partial class Painter(ID2D1Factory factory, IDWriteFactory text, ID2D1RenderTarget target) : IDisposable

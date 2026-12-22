@@ -149,7 +149,7 @@ public sealed partial class EscenaTanque
         _pitch.Target = Math.Clamp(_pitch.Target + pitch, -10, 88);
     }
 
-    public void Zoom(double steps) => _zoom.Target = Math.Clamp(_zoom.Target * Math.Pow(1.12, steps), .6, 8);
+    public void Zoom(double steps) => _zoom.Target = Math.Clamp(_zoom.Target * Math.Pow(1.12, steps), .6, 12);
 
     /// <summary>
     /// Zoom hacia el punto que está bajo el cursor (x, y en píxeles de la vista). Se busca el punto 3D P (pieza visible o, si no hay,
@@ -159,7 +159,7 @@ public sealed partial class EscenaTanque
     public void ZoomEn(double steps, double x, double y)
     {
         var antes = _zoom.Target;
-        var despues = Math.Clamp(antes * Math.Pow(1.12, steps), .6, 8);
+        var despues = Math.Clamp(antes * Math.Pow(1.12, steps), .6, 12);
         _zoom.Target = despues;
         if (Math.Abs(despues - antes) < 1e-9 || PuntoBajoCursor(x, y) is not { } p) return;
         // La distancia efectiva a la escena es inversamente proporcional al zoom.

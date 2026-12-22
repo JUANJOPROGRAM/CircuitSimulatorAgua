@@ -19,7 +19,7 @@ public sealed record Conexion(Componente Componente, string Senal, string PinCor
 /// <summary>Una muestra por minuto simulado para los gráficos en vivo.</summary>
 public sealed record Muestra(
     DateTime Reloj, double NivelRealM, double? NivelMedidoM, double VolumenRealL, double? VolumenMedidoL,
-    double CaudalNetoLmin, bool Bomba, double? TiempoBaselineH, double? TiempoMLH);
+    double CaudalNetoLmin, bool Bomba, double? TiempoBaselineH, double? TiempoMLH, double? TiempoSinRedH = null);
 
 /// <summary>Parámetros del tanque y del sistema. Todo es configurable (valores por defecto: escenario A, vivienda).</summary>
 public sealed record ParametrosTanque

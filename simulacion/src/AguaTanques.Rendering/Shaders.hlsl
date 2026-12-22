@@ -6,7 +6,7 @@ cbuffer Frame : register(b0)
     row_major float4x4 ViewProjection;
     row_major float4x4 LightProjection;
     float4 Eye;
-    float4 Key; // direccion hacia la luz principal
+    float4 Key; // xyz = direccion hacia la luz principal, w = tamano relativo del mapa de sombras (1 = toda la escena)
     float4 Corte; // plano de la vista en corte: se descarta lo que queda delante (dot > 0)
 };
 
@@ -80,12 +80,13 @@ float ShadowAt(float3 world, float3 normal)
 {
     // Donde la luz solo roza, la sombra se funde con la de la propia forma: asi no salen escalones.
     float facing = dot(normal, Key.xyz);
-    float4 p = mul(float4(world + normal * lerp(.035, .012, saturate(facing)), 1), LightProjection);
+    float4 p = mul(float4(world + normal * lerp(.035, .012, saturate(facing)) * max(Key.w, .15), 1), LightProjection);
     float2 uv = p.xy * float2(.5, -.5) + .5;
+    if (any(abs(uv - .5) > .495)) return smoothstep(.02, .35, facing);
     float sum = 0;
     [unroll] for (int y = -2; y <= 2; y++)
         [unroll] for (int x = -2; x <= 2; x++)
-            sum += ShadowMap.SampleCmpLevelZero(Compare, uv + float2(x, y) * 2.4 / 2048, p.z - .0015);
+            sum += ShadowMap.SampleCmpLevelZero(Compare, uv + float2(x, y) * 1.6 / 4096, p.z - .0015 * max(Key.w, .15));
     return sum / 25 * smoothstep(.02, .35, facing);
 }
 
@@ -178,18 +179,9 @@ float4 ScenePS(Varying input, bool front : SV_IsFrontFace) : SV_Target
     float3 albedo = Albedo.rgb;
     float roughness = Albedo.a;
 
-    // El relieve (costuras, trama de las empunaduras) sale del propio dibujo.
-    float height = dot(map, .333) * .013 * Highlight.a;
-    float3 px = ddx(input.world), py = ddy(input.world);
-    float3 r1 = cross(py, n), r2 = cross(n, px);
-    float area = dot(px, r1);
-    float3 slope = sign(area) * (ddx(height) * r1 + ddy(height) * r2);
+    // Sin relieve sacado del dibujo (el mando si lo usa): aqui deformaba los bordes de las letras y no se leian.
     float3 change = fwidth(n);
-    if (Highlight.a > 0)
-    {
-        n = normalize(abs(area) * n - slope + n * 1e-9);
-        albedo = pow(abs(map), 2.2);
-    }
+    if (Highlight.a > 0) albedo = pow(abs(map), 2.2);
 
     // Sin esto, los cantos muy curvos parpadean al girar.
     roughness = saturate(max(roughness, sqrt(dot(change, change)) * .35));

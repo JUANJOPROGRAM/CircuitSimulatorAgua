@@ -8,8 +8,10 @@ Proyecto final del curso Tópicos Especiales en Sistemas Inteligentes (Ingenier�
 
 ## Descargar e instalar
 
-1. Entra en [Releases](https://github.com/JUANJOPROGRAM/CircuitSimulatorAgua/releases/latest) y descarga `AguaTanquesSetup-1.0.0.exe`.
+1. Entra en [Releases](https://github.com/JUANJOPROGRAM/CircuitSimulatorAgua/releases/latest) y descarga `AguaTanquesSetup-1.1.0.exe`.
 2. Ábrelo y sigue los pasos. No pide permisos de administrador ni necesita instalar nada más.
+
+La app avisa cuando hay una versión nueva. Al pulsar **Actualizar**, la descarga, la instala y se vuelve a abrir sola. También se puede buscar a mano en **Ajustes → Actualizaciones**. La versión 1.0.0 no tiene esta función: hay que instalar la siguiente a mano una vez.
 
 Requiere Windows 10 (1809 o posterior) u 11 de 64 bits. El instalador no está firmado, así que Windows SmartScreen puede mostrar un aviso la primera vez.
 

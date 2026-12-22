@@ -246,6 +246,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
@@ -266,8 +267,15 @@
                     </Button>
                 </Grid>
 
+                <!-- Aviso de versión nueva (o recién instalada): se ve en cualquier pestaña -->
+                <InfoBar x:Name="AvisoVersion" Grid.Row="1" Margin="16,2,14,6" IsOpen="False" Severity="Informational">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="AvisoVersionBoton" Content="Actualizar" Click="Actualizar_Click" Style="{StaticResource AccentButtonStyle}"/>
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
                 <!-- Pestañas -->
-                <SelectorBar x:Name="Pestanas" Grid.Row="1" Margin="8,0,8,0" SelectionChanged="Pestanas_SelectionChanged">
+                <SelectorBar x:Name="Pestanas" Grid.Row="2" Margin="8,0,8,0" SelectionChanged="Pestanas_SelectionChanged">
                     <SelectorBarItem x:Name="TabSimular" Text="Simular" IsSelected="True">
                         <SelectorBarItem.Icon><FontIcon Glyph="&#xE768;"/></SelectorBarItem.Icon>
                     </SelectorBarItem>
@@ -282,7 +290,7 @@
                     </SelectorBarItem>
                 </SelectorBar>
 
-                <ScrollViewer x:Name="PanelScroll" Grid.Row="2" Padding="16,10,18,18" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+                <ScrollViewer x:Name="PanelScroll" Grid.Row="3" Padding="16,10,18,18" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
                     <Grid>
                         <!-- ===== Pestaña 1: Simular ===== -->
                         <StackPanel x:Name="PanelSimular" Spacing="12">
@@ -439,6 +447,16 @@
 
                         <!-- ===== Pestaña 4: Ajustes ===== -->
                         <StackPanel x:Name="PanelAjustes" Spacing="12" Visibility="Collapsed">
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="descarga" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Actualizaciones" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <TextBlock x:Name="VersionText" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="VersionEstadoText" Style="{StaticResource CaptionText}"/>
+                                    <Button x:Name="ActualizarBoton" Click="Actualizar_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Visibility="Collapsed"/>
+                                    <Button x:Name="BuscarVersionBoton" Content="Buscar actualizaciones" Click="BuscarVersion_Click" HorizontalAlignment="Stretch"/>
+                                </StackPanel>
+                            </Border>
+
                             <Border Style="{StaticResource PanelCard}">
                                 <StackPanel Spacing="6">
                                     <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="nube" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Condiciones" Style="{StaticResource SectionTitleText}"/></StackPanel>

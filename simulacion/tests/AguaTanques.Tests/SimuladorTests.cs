@@ -108,6 +108,23 @@ public class SimuladorTests
     }
 
     [Fact]
+    public void Si_la_red_rellena_el_tanque_la_IA_da_la_autonomia_sin_red()
+    {
+        // Consumo previsto constante de 30 L/h: con servicio diario nunca llega a V_min; sin red, a los (V - V_min)/30 h.
+        var m = new ModeloConsumo("lineal", true, new string[10], 1000, 600, 100, 30, new double[10]);
+        var s = Fabrica.Crear(modelo: m); s.FijarNivel(1.0); s.Avanzar(120);
+        Assert.Null(s.TiempoMLH);
+        double q = 30 * s.EscalaCapacidad;
+        Assert.Equal(Math.Ceiling((s.VolumenMedidoL!.Value - s.VMinL) / q), s.TiempoSinRedH!.Value);
+        // Con un consumo que la red no alcanza a cubrir, manda la predicción con el horario previsto.
+        var alto = Fabrica.Crear(modelo: new ModeloConsumo("lineal", true, new string[10], 1000, 600, 100, 100, new double[10]));
+        alto.FijarNivel(1.0); alto.Avanzar(120);
+        Assert.NotNull(alto.TiempoMLH); Assert.Null(alto.TiempoSinRedH);
+        s.Quitar(Componente.Esp32);
+        Assert.Null(s.TiempoSinRedH);
+    }
+
+    [Fact]
     public void Sin_ESP32_no_hay_tiempo_al_vaciado_pero_el_control_sigue()
     {
         var m = new ModeloConsumo("lineal", true, new string[10], 1000, 600, 100, 300, new double[10]);

@@ -25,7 +25,7 @@ internal static class TexturasPrototipo
             for (var col = 0; col < 16; col++)
                 p.Text(texto[col].ToString(), 38 + col * 27.5 + 12, 71 + fila * 56, 40, tinta.With(), "Consolas", center: true, bold: true);
         }
-    });
+    }) { Escala = 4 };
 
     /// <summary>Etiqueta de la escala de nivel pegada al tanque.</summary>
     public static Drawing Regla(double alturaM) => new(64, 512, p =>
