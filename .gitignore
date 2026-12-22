@@ -1,0 +1,22 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+artifacts/
+*.nupkg
+.packages/
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Datos descargados sin procesar (pesados)
+datos/raw/
+# Varios
+*.log
+Thumbs.db
+
+# Modelos intermedios de scikit-learn (se regeneran con modelo/entrenar.py)
+*.joblib

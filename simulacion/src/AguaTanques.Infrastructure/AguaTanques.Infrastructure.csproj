@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AguaTanques.Domain\AguaTanques.Domain.csproj" />
+    <ProjectReference Include="..\AguaTanques.Application\AguaTanques.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Modelo entrenado en Python: se incrusta al compilar (la app no carga archivos). -->
+    <EmbeddedResource Include="..\..\..\modelo\export\modelo_consumo.json" LogicalName="modelo_consumo.json" Condition="Exists('..\..\..\modelo\export\modelo_consumo.json')" />
+  </ItemGroup>
+</Project>

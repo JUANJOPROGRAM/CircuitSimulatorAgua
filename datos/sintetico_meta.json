@@ -1,0 +1,51 @@
+{
+  "sintetico": true,
+  "sector": "A",
+  "semilla": 42,
+  "capacidad_l": 997.46,
+  "v_min_l": 99.75,
+  "cortes": [
+    [
+      22,
+      2
+    ],
+    [
+      53,
+      2
+    ]
+  ],
+  "sectores": {
+    "A": {
+      "ventanas": [
+        [
+          5,
+          10
+        ]
+      ],
+      "dias": "diario"
+    },
+    "B": {
+      "ventanas": [
+        [
+          14,
+          18
+        ]
+      ],
+      "dias": "alternos"
+    },
+    "C": {
+      "ventanas": [
+        [
+          20,
+          23
+        ]
+      ],
+      "dias": [
+        0,
+        2,
+        4,
+        6
+      ]
+    }
+  }
+}

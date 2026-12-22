@@ -1,0 +1,151 @@
+{
+  "sintetico": {
+    "filas_modelo": 1320,
+    "tamano": {
+      "entrenamiento": 923,
+      "validacion": 199,
+      "prueba": 198
+    },
+    "hiperparametros": {
+      "lineal": {},
+      "random_forest": {
+        "max_depth": 10,
+        "min_samples_leaf": 1,
+        "n_estimators": 100
+      },
+      "gradient_boosting": {
+        "learning_rate": 0.1,
+        "max_depth": 4,
+        "n_estimators": 100
+      }
+    },
+    "consumo": {
+      "lineal": {
+        "validacion": {
+          "mae": 9.875584089662569,
+          "rmse": 15.3556869078552,
+          "r2": 0.6064894388577065
+        },
+        "prueba": {
+          "mae": 10.850739307386705,
+          "rmse": 17.290361326551707,
+          "r2": 0.5951075656544149
+        }
+      },
+      "random_forest": {
+        "validacion": {
+          "mae": 6.9344068678621475,
+          "rmse": 12.202412271702737,
+          "r2": 0.7515097897928897
+        },
+        "prueba": {
+          "mae": 8.170195865332007,
+          "rmse": 14.079402593325742,
+          "r2": 0.7315273938022554
+        }
+      },
+      "gradient_boosting": {
+        "validacion": {
+          "mae": 7.52092790739204,
+          "rmse": 12.825281305490478,
+          "r2": 0.7254940928511522
+        },
+        "prueba": {
+          "mae": 7.472547648710211,
+          "rmse": 13.217076710838331,
+          "r2": 0.7634067528152229
+        }
+      },
+      "baseline": {
+        "validacion": {
+          "mae": 18.846038944723617,
+          "rmse": 24.699462744435618,
+          "r2": -0.01810579367492693
+        },
+        "prueba": {
+          "mae": 19.437944234006732,
+          "rmse": 26.7963935671711,
+          "r2": 0.027512071270701433
+        }
+      }
+    },
+    "tiempo_vaciado_prueba": {
+      "n_casos": 140,
+      "baseline_mae_h": 47.51370948809737,
+      "lineal_mae_h": 48.24285714285714,
+      "random_forest_mae_h": 14.085714285714285,
+      "gradient_boosting_mae_h": 14.885714285714286
+    },
+    "elegido": "random_forest",
+    "supera_baseline": true,
+    "unidades_consumo": "L/h",
+    "supera_baseline_tiempo": true
+  },
+  "publico": {
+    "filas_modelo": 558,
+    "consumo": {
+      "lineal": {
+        "validacion": {
+          "mae": 1.2030212252984567,
+          "rmse": 3.817261693645387,
+          "r2": 0.033813322826911185
+        },
+        "prueba": {
+          "mae": 0.8508902200192291,
+          "rmse": 0.9893046655747636,
+          "r2": -0.3636562012172382
+        }
+      },
+      "random_forest": {
+        "validacion": {
+          "mae": 1.2398015579325552,
+          "rmse": 3.846524356696135,
+          "r2": 0.018943205506839367
+        },
+        "prueba": {
+          "mae": 0.9699791157255371,
+          "rmse": 1.2471460757659896,
+          "r2": -1.1671023663819975
+        }
+      },
+      "gradient_boosting": {
+        "validacion": {
+          "mae": 1.250623941682883,
+          "rmse": 3.846132060734758,
+          "r2": 0.019143305626872498
+        },
+        "prueba": {
+          "mae": 0.8820207390166533,
+          "rmse": 1.091189883439854,
+          "r2": -0.6589963831355423
+        }
+      },
+      "baseline": {
+        "validacion": {
+          "mae": 1.3941696468343596,
+          "rmse": 3.931407024067619,
+          "r2": -0.024833220512381793
+        },
+        "prueba": {
+          "mae": 0.5456017741653211,
+          "rmse": 0.8627121173012968,
+          "r2": -0.03699478737174533
+        }
+      }
+    },
+    "hiperparametros": {
+      "lineal": {},
+      "random_forest": {
+        "max_depth": 10,
+        "min_samples_leaf": 5,
+        "n_estimators": 100
+      },
+      "gradient_boosting": {
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "n_estimators": 100
+      }
+    },
+    "unidades_consumo": "% del tanque por hora"
+  }
+}

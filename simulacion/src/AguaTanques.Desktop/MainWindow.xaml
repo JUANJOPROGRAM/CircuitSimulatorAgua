@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="AguaTanques.Desktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v3d="using:AguaTanques.Desktop.Vista3D"
+    xmlns:c="using:AguaTanques.Desktop.Controles"
+    Title="Agua Tanques">
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt"/>
+    </Window.SystemBackdrop>
+
+    <Grid RequestedTheme="Dark">
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FF0B0F16" Offset="0"/>
+                <GradientStop Color="#FF0E1420" Offset="1"/>
+            </LinearGradientBrush>
+        </Grid.Background>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="400"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= Zona izquierda: indicadores, 3D y gráficos ================= -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="210"/>
+            </Grid.RowDefinitions>
+
+            <!-- Indicadores -->
+            <Grid Grid.Row="0" Padding="14,12,14,8" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="2.6*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconoKpi}" Background="{StaticResource IconoCianBrush}">
+                            <c:Icono Nombre="nivel" Color="{StaticResource CianBrush}" Tamano="20"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="NIVEL MEDIDO" Style="{StaticResource KpiLabelText}"/>
+                            <TextBlock x:Name="NivelText" Text="—" Style="{StaticResource ValueText}"/>
+                            <TextBlock x:Name="NivelRealText" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconoKpi}" Background="{StaticResource IconoAguaBrush}">
+                            <c:Icono Nombre="gota" Color="{StaticResource AguaBrush}" Tamano="20"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <Grid>
+                                <TextBlock Text="VOLUMEN" Style="{StaticResource KpiLabelText}"/>
+                                <TextBlock x:Name="VolumenPctText" Text="" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AguaBrush}" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <TextBlock x:Name="VolumenText" Text="—" Style="{StaticResource ValueText}"/>
+                            <ProgressBar x:Name="VolumenBar" Maximum="100" Height="6" Margin="0,6,0,0" CornerRadius="3"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconoKpi}" Background="{StaticResource IconoVerdeBrush}">
+                            <c:Icono Nombre="caudal" Color="{StaticResource NormalBrush}" Tamano="20"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="CAUDAL NETO · EC. 4" Style="{StaticResource KpiLabelText}"/>
+                            <TextBlock x:Name="CaudalText" Text="—" Style="{StaticResource ValueText}"/>
+                            <TextBlock x:Name="BombaText" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="3" x:Name="AlarmaCard" Style="{StaticResource CardBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Border x:Name="AlarmaIcono" Style="{StaticResource IconoKpi}" Background="{StaticResource IconoVerdeBrush}">
+                            <c:Icono x:Name="AlarmaIconoDibujo" Nombre="campana" Color="{StaticResource NormalBrush}" Tamano="20"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="ALARMA" Style="{StaticResource KpiLabelText}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse x:Name="AlarmaDot" Width="12" Height="12" Fill="{StaticResource NormalBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AlarmaText" Text="—" Style="{StaticResource ValueText}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <TextBlock x:Name="AbastText" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button x:Name="SonidoButton" Grid.Column="2" Click="Sonido_Click" VerticalAlignment="Top" Padding="7" CornerRadius="10"
+                                Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Silenciar o activar el sonido del buzzer">
+                            <FontIcon x:Name="SonidoIcon" Glyph="&#xE767;" FontSize="16"/>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Pronóstico: la respuesta principal del prototipo (¿cuándo se queda sin agua el tanque?). -->
+                <Border Grid.Column="4" Style="{StaticResource CardBorder}" BorderBrush="#66B07CFF">
+                    <ToolTipService.ToolTip>
+                        <ToolTip MaxWidth="380">
+                            <TextBlock TextWrapping="Wrap" Text="El modelo de IA (entrenado en Python e incrustado en la app) predice el consumo de cada hora siguiente y suma también el agua que llegará en el horario de abastecimiento (ec. 6). El método simple divide el volumen entre el consumo medio de las últimas 24 h (ec. 5) e ignora el horario. 'Real' es lo que de verdad pasará en esta simulación."/>
+                        </ToolTip>
+                    </ToolTipService.ToolTip>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="1.25*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconoKpi}" Background="{StaticResource IconoMoradoBrush}" Margin="0,2,0,0">
+                            <c:Icono Nombre="calendario" Color="{StaticResource MlBrush}" Tamano="20"/>
+                        </Border>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="¿CUÁNDO SE VACÍA? · IA" Style="{StaticResource KpiLabelText}" Foreground="{StaticResource MlBrush}"/>
+                            <TextBlock x:Name="TMlFecha" Text="—" Style="{StaticResource ValueText}" Foreground="{StaticResource MlBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TMlText" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                <Run Text="Método simple: " Foreground="{StaticResource BaselineBrush}"/><Run x:Name="TRefText" Text="—"/>
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                <Run Text="Real (simulado): " Foreground="#E6E6E6"/><Run x:Name="TRealText" Text="—"/>
+                            </TextBlock>
+                            <TextBlock x:Name="TMlTitulo" Text="" Style="{StaticResource CaptionText}" FontSize="11" Opacity=".75" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Vista 3D con las vistas predefinidas, la alarma y los avisos encima -->
+            <Grid Grid.Row="1" Margin="14,0,14,0" CornerRadius="14" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <v3d:VistaTanque3D x:Name="Vista"/>
+
+                <Border Background="{StaticResource FloatingBrush}" CornerRadius="18" Padding="4" Margin="12"
+                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                        HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Style="{StaticResource PillButton}" Click="VistaFrontal_Click" ToolTipService.ToolTip="Vista frontal">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE7B3;" FontSize="13"/><TextBlock Text="Frontal"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Click="VistaSuperior_Click" ToolTipService.ToolTip="Vista desde arriba">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE74A;" FontSize="13"/><TextBlock Text="Superior"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Click="VistaCorte_Click" ToolTipService.ToolTip="Tanque cortado por la mitad">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C6;" FontSize="13"/><TextBlock Text="En corte"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Click="VistaCircuito_Click" ToolTipService.ToolTip="Acercar a la caja del circuito">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE964;" FontSize="13"/><TextBlock Text="Circuito"/></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PillButton}" Click="VerCodigo_Click" ToolTipService.ToolTip="Ver el código del Arduino y del ESP32">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE943;" FontSize="13"/><TextBlock Text="Código"/></StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource FloatingBrush}" CornerRadius="18" Padding="14,7" Margin="12"
+                        BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                        HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xE823;" FontSize="14" Foreground="{StaticResource AguaBrush}"/>
+                        <TextBlock x:Name="RelojText" Text="—" FontSize="13" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Aviso grande de alarma: aparece al cruzar cada límite y parpadea en la crítica y el nivel alto. -->
+                <Border x:Name="AlarmaBanner" Visibility="Collapsed" CornerRadius="16" Padding="18,10" Margin="0,64,0,0"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" BorderThickness="1.5">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <c:Icono x:Name="AlarmaBannerIcono" Nombre="alerta" Tamano="28" Grosor="2.2" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <TextBlock x:Name="AlarmaBannerTitulo" Text="" FontSize="17" FontWeight="Bold"/>
+                            <TextBlock x:Name="AlarmaBannerTexto" Text="" FontSize="12" Opacity=".9"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel x:Name="AvisosPanel" Spacing="6" Margin="12,12,12,40" MaxWidth="540" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                <Border Background="{StaticResource FloatingBrush}" CornerRadius="12" Padding="12,5" Margin="12"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                    <TextBlock Text="Arrastrar el fondo: girar · clic derecho + arrastrar: desplazarse · rueda: acercar hacia el cursor · arrastra el agua, el sensor, el tanque, la caja o la bomba"
+                               Style="{StaticResource CaptionText}" FontSize="11" TextWrapping="NoWrap"/>
+                </Border>
+            </Grid>
+
+            <!-- Gráficos en vivo -->
+            <Grid Grid.Row="2" Padding="14,10,14,14" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <Grid RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="grafico" Color="{StaticResource AguaBrush}" Tamano="16"/><TextBlock Text="Nivel de agua · últimas 24 h" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                <TextBlock Text="● real" Foreground="{StaticResource AguaBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="● medido" Foreground="#E6E6E6" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="■ bomba ON" Foreground="#AA3DDC84" FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                        <Canvas x:Name="GraficoNivel" Grid.Row="1"/>
+                    </Grid>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                    <Grid RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="arena" Color="{StaticResource MlBrush}" Tamano="16"/><TextBlock Text="Horas que faltan para vaciarse" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                                <TextBlock Text="● baseline" Foreground="{StaticResource BaselineBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock Text="● ML" Foreground="{StaticResource MlBrush}" FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                        <Canvas x:Name="GraficoTiempo" Grid.Row="1"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- Visor del código: cubre la zona izquierda cuando se abre desde la barra lateral o la barra de vistas. -->
+        <c:VisorCodigo x:Name="Codigo" Grid.Column="0" Visibility="Collapsed"/>
+
+        <!-- ================= Barra lateral ================= -->
+        <Border Grid.Column="1" Background="{StaticResource SidePanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Encabezado fijo: logo, nombre y guía -->
+                <Grid Padding="16,14,14,8" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Image Source="ms-appx:///Assets/Logo.png" Width="44" Height="44"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Agua Tanques" FontSize="19" FontWeight="Bold" FontFamily="Segoe UI Variable Display"/>
+                        <TextBlock Text="Reserva de agua inteligente · Cajamarca" Style="{StaticResource CaptionText}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Click="ComoFunciona_Click" Style="{StaticResource AccentButtonStyle}" CornerRadius="18" Padding="12,6"
+                            VerticalAlignment="Center" ToolTipService.ToolTip="¿Cómo funciona este prototipo? Guía en 5 pasos">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <c:Icono Nombre="ayuda" Color="White" Tamano="15"/>
+                            <TextBlock Text="Guía"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- Pestañas -->
+                <SelectorBar x:Name="Pestanas" Grid.Row="1" Margin="8,0,8,0" SelectionChanged="Pestanas_SelectionChanged">
+                    <SelectorBarItem x:Name="TabSimular" Text="Simular" IsSelected="True">
+                        <SelectorBarItem.Icon><FontIcon Glyph="&#xE768;"/></SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem x:Name="TabComponentes" Text="Piezas">
+                        <SelectorBarItem.Icon><FontIcon Glyph="&#xE964;"/></SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem x:Name="TabCodigo" Text="Código">
+                        <SelectorBarItem.Icon><FontIcon Glyph="&#xE943;"/></SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                    <SelectorBarItem x:Name="TabAjustes" Text="Ajustes">
+                        <SelectorBarItem.Icon><FontIcon Glyph="&#xE713;"/></SelectorBarItem.Icon>
+                    </SelectorBarItem>
+                </SelectorBar>
+
+                <ScrollViewer x:Name="PanelScroll" Grid.Row="2" Padding="16,10,18,18" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <!-- ===== Pestaña 1: Simular ===== -->
+                        <StackPanel x:Name="PanelSimular" Spacing="12">
+                            <!-- Objetivo del prototipo en una frase, para quien no conoce el proyecto. -->
+                            <Border Background="#1A36D1DC" BorderBrush="#4436D1DC" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <c:Icono Nombre="objetivo" Color="{StaticResource CianBrush}" Tamano="18"/>
+                                        <TextBlock Text="¿Para qué sirve?" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource CaptionText}" Foreground="#E0E6EE"
+                                               Text="Mide cuánta agua queda en el tanque de una casa, avisa cuando se está acabando, llena el tanque sin que rebose y usa inteligencia artificial para decir cuándo se quedará vacío, sabiendo a qué hora llega el agua de la red."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Simulación -->
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="reloj" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Simulación" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="PausaButton" Click="Pausa_Click" Width="40" Height="40" CornerRadius="20" Padding="0"
+                                                Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Pausar o reanudar">
+                                            <FontIcon x:Name="PausaIcon" Glyph="&#xE769;" FontSize="14"/>
+                                        </Button>
+                                        <Slider x:Name="VelocidadSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="50" StepFrequency="1"
+                                                VerticalAlignment="Center" ValueChanged="Velocidad_Changed"/>
+                                        <Border Grid.Column="2" Background="{StaticResource IconoAguaBrush}" CornerRadius="8" Padding="8,3" VerticalAlignment="Center">
+                                            <TextBlock x:Name="VelocidadText" Text="60×" MinWidth="40" TextAlignment="Center" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </Grid>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="EscenarioCombo" Header="Escenario" HorizontalAlignment="Stretch" SelectionChanged="Escenario_Changed"/>
+                                        <Button Grid.Column="1" VerticalAlignment="Bottom" Click="Reiniciar_Click" ToolTipService.ToolTip="Volver al inicio del escenario">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE72C;" FontSize="13"/><TextBlock Text="Reiniciar"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <TextBlock x:Name="EscenarioDescripcion" Style="{StaticResource CaptionText}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Nivel -->
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="4">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="nivel" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Nivel de agua" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                        <TextBlock x:Name="NivelValorText" Text="" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{StaticResource AguaBrush}"/>
+                                    </Grid>
+                                    <Slider x:Name="NivelSlider" Minimum="0" Maximum="45" StepFrequency=".1" ValueChanged="Nivel_Changed"/>
+                                    <TextBlock Text="Súbelo o bájalo para ver las alarmas. También puedes arrastrar el agua en el modelo 3D." Style="{StaticResource CaptionText}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Alarma sonora -->
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="campana" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Alarma sonora (buzzer)" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <TextBlock Style="{StaticResource CaptionText}"
+                                               Text="Pita en cada límite: 25 % reserva baja (2 pitidos lentos), 10 % reserva crítica (pitidos rápidos) y sobrellenado sobre h_max + Δh (sirena). Al llegar a h_max la bomba corta y no pita."/>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <ToggleSwitch x:Name="SonidoSwitch" IsOn="True" OnContent="Sonido activado" OffContent="Silenciado" Toggled="SonidoSwitch_Toggled"/>
+                                        <Button Grid.Column="1" Click="ProbarSonido_Click" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE767;" FontSize="13"/><TextBlock Text="Probar"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="#1A6D5DF6" BorderBrush="#336D5DF6" BorderThickness="1" CornerRadius="10" Padding="10,8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <c:Icono Nombre="ia" Color="{StaticResource MlBrush}" Tamano="16"/>
+                                    <TextBlock x:Name="ModeloText" Style="{StaticResource CaptionText}" MaxWidth="320"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Pestaña 2: Piezas (componentes y conexiones) ===== -->
+                        <StackPanel x:Name="PanelComponentes" Spacing="12" Visibility="Collapsed">
+                            <!-- Componente elegido -->
+                            <Border x:Name="SeleccionCard" Visibility="Collapsed" CornerRadius="12" Padding="14,12"
+                                    Background="#1A3B9EFF" BorderBrush="#553B9EFF" BorderThickness="1">
+                                <StackPanel Spacing="4">
+                                    <TextBlock x:Name="SeleccionTitulo" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock x:Name="SeleccionDetalle" Style="{StaticResource CaptionText}"/>
+                                    <Button x:Name="SeleccionBoton" Click="SeleccionBoton_Click" Margin="0,6,0,0" Style="{StaticResource AccentButtonStyle}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="piezas" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Componentes" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                        <TextBlock x:Name="ComponentesConteo" Text="" HorizontalAlignment="Right" Style="{StaticResource CaptionText}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <TextBlock Text="Apágalo para quitarlo del circuito y ver qué pasa. También puedes hacer clic en una pieza o en su cable en el modelo 3D." Style="{StaticResource CaptionText}"/>
+                                    <StackPanel x:Name="ComponentesPanel" Spacing="2"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="enchufe" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Conexiones al Arduino UNO" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <TextBlock Text="Cambia un pin para ver qué pasa si se conecta mal: el cable se mueve en el 3D y se pone rojo." Style="{StaticResource CaptionText}"/>
+                                    <StackPanel x:Name="ConexionesPanel" Spacing="6"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- ===== Pestaña 3: Código ===== -->
+                        <StackPanel x:Name="PanelCodigo" Spacing="12" Visibility="Collapsed">
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="chip" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Código del circuito" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="El programa que corre en cada placa, explicado parte por parte. Es el mismo que se carga en la placa real. Se abre a la izquierda; elige una parte para saltar a su código."/>
+                                </StackPanel>
+                            </Border>
+                            <Button Click="CodigoArduino_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,12" CornerRadius="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource IconoAguaBrush}">
+                                        <c:Icono Nombre="chip" Color="{StaticResource AguaBrush}" Tamano="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Arduino UNO · control local" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Mide el agua, calcula el volumen, decide la alarma, prende y apaga la bomba y escribe en el LCD." Style="{StaticResource CaptionText}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button Click="CodigoEsp32_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,12" CornerRadius="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource IconoMoradoBrush}">
+                                        <c:Icono Nombre="wifi" Color="{StaticResource MlBrush}" Tamano="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="ESP32 · internet y predicción" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Recibe los datos del Arduino, los publica por Wi-Fi (MQTT) y estima cuándo se vaciará el tanque." Style="{StaticResource CaptionText}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button Click="VolverAl3D_Click" HorizontalAlignment="Stretch">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE7B3;" FontSize="14"/><TextBlock Text="Volver al modelo 3D"/></StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- ===== Pestaña 4: Ajustes ===== -->
+                        <StackPanel x:Name="PanelAjustes" Spacing="12" Visibility="Collapsed">
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="nube" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Condiciones" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <NumberBox x:Name="ConsumoBox" Header="Consumo diario de este tanque (L/día)" SpinButtonPlacementMode="Compact" Minimum="0" SmallChange="1" LargeChange="10" ValueChanged="Condiciones_Changed"/>
+                                    <Slider x:Name="TemperaturaSlider" Header="Temperatura del aire (°C)" Minimum="-5" Maximum="45" StepFrequency=".5" ValueChanged="Condiciones_Changed"/>
+                                    <Slider x:Name="RuidoSlider" Header="Ruido del sensor (cm)" Minimum="0" Maximum="5" StepFrequency=".1" ValueChanged="Condiciones_Changed"/>
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <NumberBox x:Name="AbastInicioBox" Header="Agua de la red desde (h)" Minimum="0" Maximum="24" SmallChange=".5" SpinButtonPlacementMode="Compact" ValueChanged="Horario_Changed"/>
+                                        <NumberBox x:Name="AbastFinBox" Grid.Column="1" Header="hasta (h)" Minimum="0" Maximum="24" SmallChange=".5" SpinButtonPlacementMode="Compact" ValueChanged="Horario_Changed"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="ajustes" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Parámetros del tanque y del control" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <ComboBox x:Name="PresetCombo" Header="Prototipo" HorizontalAlignment="Stretch" SelectionChanged="Preset_Changed"/>
+                                    <StackPanel x:Name="ParametrosPanel" Spacing="6"/>
+                                    <Button Content="Aplicar parámetros" Click="AplicarParametros_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+

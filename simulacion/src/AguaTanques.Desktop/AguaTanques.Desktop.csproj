@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Misma configuración que Harrow Studio (proyecto del mando): WinUI 3 sin empaquetar sobre .NET 10. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>AguaTanques.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Icono propio (generado con simulacion/scripts/generar_icono.py). -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Product>Agua Tanques</Product>
+    <AssemblyTitle>Agua Tanques - Simulación del sistema inteligente</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <Platforms>x64</Platforms>
+    <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <WinUISDKReferences>false</WinUISDKReferences>
+    <!-- App sin empaquetar: se ejecuta como un .exe normal, sin instalar MSIX. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WinUI 3 no admite el recorte (trimming): rompe el enlace de datos XAML. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Código del circuito (firmware) incrustado para mostrarlo en la app, sin cargar archivos. -->
+    <EmbeddedResource Include="..\..\..\firmware\arduino_uno\arduino_uno.ino" LogicalName="arduino_uno.ino" Condition="Exists('..\..\..\firmware\arduino_uno\arduino_uno.ino')" />
+    <EmbeddedResource Include="..\..\..\firmware\esp32\esp32.ino" LogicalName="esp32.ino" Condition="Exists('..\..\..\firmware\esp32\esp32.ino')" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
+    <ProjectCapability Include="Msix" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2705" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AguaTanques.Domain\AguaTanques.Domain.csproj" />
+    <ProjectReference Include="..\AguaTanques.Application\AguaTanques.Application.csproj" />
+    <ProjectReference Include="..\AguaTanques.Infrastructure\AguaTanques.Infrastructure.csproj" />
+    <ProjectReference Include="..\AguaTanques.Rendering\AguaTanques.Rendering.csproj" />
+  </ItemGroup>
+</Project>
