@@ -8,7 +8,7 @@ Proyecto final del curso Tópicos Especiales en Sistemas Inteligentes (Ingenier�
 
 ## Descargar e instalar
 
-1. Entra en [Releases](https://github.com/JUANJOPROGRAM/CircuitSimulatorAgua/releases/latest) y descarga `AguaTanquesSetup-1.1.0.exe`.
+1. Entra en [Releases](https://github.com/JUANJOPROGRAM/CircuitSimulatorAgua/releases/latest) y descarga `AguaTanquesSetup-1.2.0.exe`.
 2. Ábrelo y sigue los pasos. No pide permisos de administrador ni necesita instalar nada más.
 
 La app avisa cuando hay una versión nueva. Al pulsar **Actualizar**, la descarga, la instala y se vuelve a abrir sola. También se puede buscar a mano en **Ajustes → Actualizaciones**. La versión 1.0.0 no tiene esta función: hay que instalar la siguiente a mano una vez.
@@ -18,7 +18,8 @@ Requiere Windows 10 (1809 o posterior) u 11 de 64 bits. El instalador no está f
 ## Qué se puede hacer
 
 - **Simular:** subir o bajar el agua, cambiar la velocidad y elegir escenarios (día normal, estiaje, corte de servicio, falla del relé).
-- **Piezas:** quitar componentes o conectarlos en un pin equivocado y ver qué pasa.
+- **Tipo de casa:** elegir si gasta poco (100 a 350 L al día), normal (350 a 750) o mucho (750 a 1500) y ajustar los litros. Son rangos supuestos para la simulación.
+- **Piezas:** quitar componentes o conectarlos en un pin equivocado y ver qué pasa. Las resistencias se pueden pulsar para ver sus ohmios y para qué sirven.
 - **Código:** leer el programa del Arduino UNO y del ESP32, explicado por partes.
 - **Ajustes:** consumo, temperatura, ruido del sensor, horario del agua y medidas del tanque.
 
@@ -63,6 +64,16 @@ El modelo predice el consumo de la hora siguiente y, con él, el tiempo hasta el
 | Random Forest | 14,1 h |
 
 **Estos resultados se obtuvieron con datos sintéticos**, no con mediciones reales ni con datos de Cajamarca, y suponen que el horario de abastecimiento se conoce de antemano. Con el dataset público, ningún modelo superó al método simple. Los detalles están en [`modelo/resultados/`](modelo/resultados/resumen.md) y [`datos/`](datos/README.md).
+
+La app parte de una casa típica y se ajusta a la que está midiendo: aprende cuántos litros gasta al día y a qué horas, y da más peso a los días recientes. En una prueba simulada de 5 días con el tanque lleno, el error medio bajó así:
+
+| Casa simulada | Sin ajuste | Con ajuste | Método simple |
+|---|---|---|---|
+| Gasta 0,4 veces lo típico | 49,9 h | 5,2 h | 5,5 h |
+| Típica | 3,7 h | 3,0 h | 3,1 h |
+| Gasta 2,5 veces lo típico | 14,5 h | 1,7 h | 2,4 h |
+
+Con el ajuste, la IA supera por poco al método simple. Si el gasto cambia de golpe, tarda varios días en adaptarse.
 
 Para reentrenar, se ejecutan `generar_sintetico.py`, `entrenar.py` y `exportar.py` de `modelo/`, y luego se vuelve a compilar la app.
 

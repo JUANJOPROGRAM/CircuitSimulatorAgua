@@ -19,16 +19,25 @@ public static class Prediccion
     /// Ec. (6) como simulación horaria con tope de capacidad. Devuelve el menor k (horas) con V ≤ V_min, o null si no se
     /// vacía en el horizonte. <paramref name="escala"/> = capacidad del tanque / capacidad de referencia del modelo:
     /// las variables de entrada se escalan al tamaño con el que se entrenó el modelo y la salida se reescala.
+    /// Con <paramref name="perfil"/>, el consumo se escala según lo que gasta esa casa (no según el tanque) y el horario del modelo
+    /// se mezcla con el horario aprendido de la casa.
     /// </summary>
     public static double? TiempoML(ModeloConsumo m, DateTime t0, double vActual, double vMin, double capacidad,
         IReadOnlyList<double> historial, Func<DateTime, bool> abastecimiento, double caudalLlenadoLh,
-        double escala = 1, int horizonte = 168)
+        double escala = 1, int horizonte = 168, PerfilUsuario? perfil = null)
     {
         if (escala <= 0) escala = 1;
         if (vActual <= vMin) return 0;
+        double escalaC = escala, w = 0;
+        if (perfil is not null && m.ConsumoDiarioReferenciaL > 0)
+        {
+            if (perfil.ConsumoDiarioL <= 1e-6) return null; // la casa no gasta agua
+            escalaC = perfil.ConsumoDiarioL / m.ConsumoDiarioReferenciaL;
+            w = perfil.Confianza;
+        }
         // Historial en la escala del modelo (se amplía hora a hora con la predicción).
         var hist = new List<double>(historial.Count + horizonte);
-        foreach (var h in historial) hist.Add(h / escala);
+        foreach (var h in historial) hist.Add(h / escalaC);
         Span<double> x = stackalloc double[ModeloConsumo.NumCaracteristicas];
         double v = vActual;
         for (int k = 1; k <= horizonte; k++)
@@ -36,11 +45,11 @@ public static class Prediccion
             var hora = t0.AddHours(k - 1);
             bool abast = abastecimiento(hora);
             ModeloConsumo.Llenar(x, hora, hist, v / escala, abast);
-            double qEsc = Math.Max(0, m.Predecir(x));
-            double q = qEsc * escala;
+            double q = Math.Max(0, m.Predecir(x)) * escalaC;
+            if (w > 0) q = (1 - w) * q + w * perfil!.PorHoraL[hora.Hour];
             double e = abast ? caudalLlenadoLh : 0;
             v = Math.Min(capacidad, v - q + e);
-            hist.Add(qEsc);
+            hist.Add(q / escalaC);
             if (v <= vMin) return k;
         }
         return null;

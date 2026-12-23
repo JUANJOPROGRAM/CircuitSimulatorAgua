@@ -60,7 +60,10 @@ public sealed class ModeloIncrustado : IProveedorModelo
             raiz.GetProperty("capacidad_referencia_l").GetDouble(),
             raiz.GetProperty("caudal_llenado_lh").GetDouble(),
             raiz.TryGetProperty("v_min_l", out var vm) ? vm.GetDouble() : 0,
-            lineal.GetProperty("intercepto").GetDouble(), coef, arboles, baseA, escalaA);
+            lineal.GetProperty("intercepto").GetDouble(), coef, arboles, baseA, escalaA)
+        {
+            ConsumoDiarioReferenciaL = raiz.TryGetProperty("consumo_diario_referencia_l", out var cd) ? cd.GetDouble() : 0
+        };
     }
 
     /// <summary>Vectores de prueba y casos de tiempo del JSON (solo se usan en las pruebas de paridad).</summary>

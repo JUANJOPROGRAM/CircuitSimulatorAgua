@@ -35,10 +35,11 @@ public sealed class Simulador
     private ParametrosTanque _p;
     private Escenario _e;
     private readonly ModeloConsumo? _modelo;
-    private readonly DateTime _inicio;
+    private DateTime _inicio;
     private readonly int _semilla;
     private Random _rng = new(42);
     private double _acum;
+    private int _horasAprendidas;
     private readonly HashSet<Componente> _presentes = new();
     private readonly List<Conexion> _conexiones = new();
     private HorarioAbastecimiento _horario = HorarioAbastecimiento.SinServicio();
@@ -70,7 +71,12 @@ public sealed class Simulador
         get => _p;
         set
         {
+            double capAntes = Fisica.VolumenUtil(_p);
             _p = value;
+            // El consumo se escala con la capacidad del tanque: lo aprendido también, para no mezclar litros de dos tanques.
+            double r = capAntes > 0 ? Fisica.VolumenUtil(_p) / capAntes : 1;
+            for (int i = 0; i < _consumoHora.Count; i++) _consumoHora[i] *= r;
+            Aprender();
             _filtro = new FiltroDistancia(_p.Alfa);
             _volReal = Math.Min(_volReal, Fisica.Volumen(_p, _p.AlturaTanqueM));
             _ventanaV.Clear(); _vMedInicioHora = null;
@@ -86,8 +92,16 @@ public sealed class Simulador
 
     public double TemperaturaAireC { get; set; }
     public double RuidoSensorCm { get; set; }
-    public double ConsumoDiarioL { get => _consumo; set { _consumo = value; _tiemposSucios = true; _realSucio = true; } }
-    private double _consumo;
+    /// <summary>Lo que gasta esta casa al día en este tanque [L/día] = consumo del escenario × <see cref="FactorHogar"/>.</summary>
+    public double ConsumoDiarioL { get => _consumoBase * FactorHogar; set => FactorHogar = _consumoBase > 0 ? value / _consumoBase : 1; }
+    private double _consumoBase;
+    /// <summary>Cuánto gasta esta casa respecto a la casa típica del escenario (1 = igual). La IA no lo conoce: lo aprende midiendo.</summary>
+    public double FactorHogar
+    {
+        get => _factorHogar;
+        set { _factorHogar = Math.Max(0, value); _tiemposSucios = true; _realSucio = true; }
+    }
+    private double _factorHogar = 1;
     /// <summary>Relé pegado cerrado (la bomba no corta). Lo fija el escenario "Falla del relé" y se puede cambiar a mano.</summary>
     public bool FallaRele { get; set; }
 
@@ -119,8 +133,10 @@ public sealed class Simulador
         Cambio();
     }
 
-    public void Reiniciar()
+    /// <summary>Vuelve al estado inicial; con <paramref name="inicio"/> el reloj empieza en esa fecha.</summary>
+    public void Reiniciar(DateTime? inicio = null)
     {
+        _inicio = inicio ?? _inicio;
         _rng = new Random(_semilla);
         _acum = 0; Reloj = _inicio;
         _presentes.Clear();
@@ -144,9 +160,11 @@ public sealed class Simulador
         _horaAnterior = Reloj.Hour; _minutoAnterior = Reloj.Minute;
         _horaParcial = Reloj.Minute != 0 || Reloj.Second != 0;
         AplicarEscenario(_e);
-        // 24 h previas con el perfil del escenario, para poder predecir desde el inicio.
+        // 24 h previas de una casa típica, para poder predecir desde el inicio: todavía no se sabe nada de esta casa.
         var h0 = new DateTime(Reloj.Year, Reloj.Month, Reloj.Day, Reloj.Hour, 0, 0);
-        for (int k = 24; k >= 1; k--) _consumoHora.Add(_consumo * FraccionConsumoHora(h0.AddHours(-k)));
+        for (int k = 24; k >= 1; k--) _consumoHora.Add(_consumoBase * FraccionConsumoHora(h0.AddHours(-k)));
+        _horasAprendidas = 0;
+        Aprender();
         BombaEncendida = false; TiempoBaselineH = TiempoMLH = TiempoSinRedH = TiempoRealH = null;
         Refrescar(true);
     }
@@ -155,7 +173,7 @@ public sealed class Simulador
     {
         _e = e;
         // El consumo del escenario está pensado para el tanque de referencia (~1000 L): se escala a este tanque.
-        _consumo = e.ConsumoDiarioL * EscalaCapacidad; TemperaturaAireC = e.TemperaturaMediaC; RuidoSensorCm = e.RuidoSensorCm;
+        _consumoBase = e.ConsumoDiarioL * EscalaCapacidad; TemperaturaAireC = e.TemperaturaMediaC; RuidoSensorCm = e.RuidoSensorCm;
         FallaRele = e.FallaRele;
         _horario = e.HorasSinServicioDesdeInicio > 0
             ? e.Horario.ConCorte(Reloj, Reloj.AddHours(e.HorasSinServicioDesdeInicio)) : e.Horario;
@@ -200,6 +218,8 @@ public sealed class Simulador
     public IReadOnlyList<Muestra> Historial => _historial;
     /// <summary>Consumo horario estimado por el sistema [L/h] (entrada del baseline y del ML).</summary>
     public IReadOnlyList<double> ConsumoHorario => _consumoHora;
+    /// <summary>Lo aprendido del consumo de esta casa; se actualiza al cerrar cada hora.</summary>
+    public PerfilUsuario Perfil { get; private set; } = new(0, new double[24], 0);
     public int ConmutacionesBomba => _control.Conmutaciones;
     /// <summary>Capacidad útil de este tanque dividida por la del tanque de referencia del modelo (datos escalados, como dice el informe).</summary>
     public double EscalaCapacidad => Fisica.VolumenUtil(_p) / (_modelo is { CapacidadReferenciaL: > 0 } m ? m.CapacidadReferenciaL : CapacidadReferenciaPorDefectoL);
@@ -220,7 +240,7 @@ public sealed class Simulador
         if (Reloj.Hour != _horaRuido) { _horaRuido = Reloj.Hour; _factorRuido = Math.Clamp(1 + 0.1 * Gauss(), 0.7, 1.3); }
 
         // Física: consumo (limitado al agua disponible) e ingreso de la bomba.
-        double demanda = _consumo * FraccionConsumoHora(Reloj) * _factorRuido * PasoS / 3600.0;
+        double demanda = ConsumoDiarioL * FraccionConsumoHora(Reloj) * _factorRuido * PasoS / 3600.0;
         double consumo = Math.Min(demanda, _volReal);
         double ingreso = BombaEncendida && Abastecimiento ? _p.CaudalBombaLh * PasoS / 3600.0 : 0;
         _volReal += ingreso - consumo;
@@ -396,6 +416,8 @@ public sealed class Simulador
     private string PinActual(Componente c) => string.Join("/", _conexiones.Where(x => x.Componente == c && !x.Correcta).Select(x => x.PinActual));
 
     // ---------------- Bookkeeping de hora y minuto ----------------
+    private void Aprender() => Perfil = PerfilUsuario.Aprender(_consumoHora, Reloj.Hour, _horasAprendidas / 24.0);
+
     private void CerrarHora()
     {
         // Consumo estimado = Σ(ingreso estimado − variación de volumen medido) ≥ 0. El ingreso se toma del flujo real de la
@@ -403,8 +425,14 @@ public sealed class Simulador
         double? c = null;
         if (!_horaParcial && _vMedInicioHora is double v0 && VolumenMedidoL is double v1)
             c = Math.Max(0, _ingresoHoraL - (v1 - v0));
-        _consumoHora.Add(c ?? (_consumoHora.Count > 0 ? _consumoHora[^1] : 0));
+        // Hora sin medida válida (nivel movido a mano, sin sensor): se asume lo habitual de la casa a esa hora y no cuenta como aprendida.
+        // Con el tanque vacío se mide 0 aunque la casa quiera gastar: tampoco enseña nada.
+        double habitual = Perfil.PorHoraL[_horaAnterior];
+        bool vacio = VolumenMedidoL is double vf && vf < 0.02 * Fisica.VolumenUtil(_p);
+        if (c is double medido && !(vacio && medido < habitual)) { _consumoHora.Add(medido); _horasAprendidas++; }
+        else _consumoHora.Add(habitual);
         if (_consumoHora.Count > MaxHistorialHoras) _consumoHora.RemoveRange(0, _consumoHora.Count - MaxHistorialHoras);
+        Aprender();
         _vMedInicioHora = VolumenMedidoL; _ingresoHoraL = 0; _horaParcial = false;
         _realSucio = true; _tiemposSucios = true;
     }
@@ -444,10 +472,10 @@ public sealed class Simulador
                     double escala = _modelo.CapacidadReferenciaL > 0 ? cap / _modelo.CapacidadReferenciaL : 1;
                     var t0 = new DateTime(Reloj.Year, Reloj.Month, Reloj.Day, Reloj.Hour, 0, 0);
                     TiempoMLH = Prediccion.TiempoML(_modelo, t0, v, vMin, cap, _consumoHora, _horario.HayServicio,
-                        _p.CaudalBombaLh, escala);
+                        _p.CaudalBombaLh, escala, perfil: Perfil);
                     if (TiempoMLH is null)
                         TiempoSinRedH = Prediccion.TiempoML(_modelo, t0, v, vMin, cap, _consumoHora, _ => false,
-                            _p.CaudalBombaLh, escala, HorizonteSinRedH);
+                            _p.CaudalBombaLh, escala, HorizonteSinRedH, Perfil);
                 }
             }
         }
@@ -466,7 +494,7 @@ public sealed class Simulador
         {
             t = t.AddMinutes(1);
             double ingreso = llena && _horario.HayServicio(t) && v < cap ? _p.CaudalBombaLh / 60.0 : 0;
-            double demanda = _consumo * FraccionConsumoHora(t) / 60.0;
+            double demanda = ConsumoDiarioL * FraccionConsumoHora(t) / 60.0;
             double vn = Math.Min(Math.Max(cap, v), v - demanda + ingreso);
             if (vn <= vMin)
             {

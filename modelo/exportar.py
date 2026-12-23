@@ -75,6 +75,8 @@ def main():
         "features": c.FEATURES,
         "capacidad_referencia_l": round(c.CAPACIDAD_L, 6), "v_min_l": round(c.V_MIN_L, 6),
         "caudal_llenado_lh": c.CAUDAL_LLENADO_LH,
+        # Consumo diario medio de la casa de entrenamiento: la app escala la prediccion a lo que gasta cada usuario
+        "consumo_diario_referencia_l": round(float(np.mean(cons)) * 24, 6),
         "modelo_elegido": elegido, "supera_baseline": bool(est["supera"]),
         "lineal": lineal,
         "arboles": m["arboles"],

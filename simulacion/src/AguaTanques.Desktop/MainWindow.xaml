@@ -31,13 +31,13 @@
             </Grid.RowDefinitions>
 
             <!-- Indicadores -->
-            <Grid Grid.Row="0" Padding="14,12,14,8" ColumnSpacing="10">
+            <Grid Grid.Row="0" Padding="14,12,14,8" ColumnSpacing="10" RowSpacing="8">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="1.15*"/>
-                    <ColumnDefinition Width="2.6*"/>
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" Style="{StaticResource CardBorder}">
@@ -107,34 +107,33 @@
                 </Border>
 
                 <!-- Pronóstico: la respuesta principal del prototipo (¿cuándo se queda sin agua el tanque?). -->
-                <Border Grid.Column="4" Style="{StaticResource CardBorder}" BorderBrush="#66B07CFF">
+                <Border Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource CardBorder}" BorderBrush="#66B07CFF">
                     <ToolTipService.ToolTip>
                         <ToolTip MaxWidth="380">
-                            <TextBlock TextWrapping="Wrap" Text="El modelo de IA (entrenado en Python e incrustado en la app) predice el consumo de cada hora siguiente y suma también el agua que llegará en el horario de abastecimiento (ec. 6). El método simple divide el volumen entre el consumo medio de las últimas 24 h (ec. 5) e ignora el horario. 'Real' es lo que de verdad pasará en esta simulación."/>
+                            <TextBlock TextWrapping="Wrap" Text="El modelo de IA (entrenado en Python e incrustado en la app) parte de una casa típica y se ajusta a esta: mide cuánta agua gasta al día y a qué horas, y da más peso a los días recientes. Con eso calcula hora a hora cuándo se llega a la reserva mínima (ec. 6). Se recalcula cada minuto y cada vez que el tanque se llena. La fecha es la del reloj de la simulación, que empieza en la fecha y hora de este equipo."/>
                         </ToolTip>
                     </ToolTipService.ToolTip>
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="1.25*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource IconoKpi}" Background="{StaticResource IconoMoradoBrush}" Margin="0,2,0,0">
                             <c:Icono Nombre="calendario" Color="{StaticResource MlBrush}" Tamano="20"/>
                         </Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="¿CUÁNDO SE VACÍA? · IA" Style="{StaticResource KpiLabelText}" Foreground="{StaticResource MlBrush}"/>
+                            <TextBlock Text="¿CUÁNDO SE ACABA EL AGUA? · IA" Style="{StaticResource KpiLabelText}" Foreground="{StaticResource MlBrush}"/>
                             <TextBlock x:Name="TMlFecha" Text="—" Style="{StaticResource ValueText}" Foreground="{StaticResource MlBrush}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="TMlText" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                                <Run Text="Método simple: " Foreground="{StaticResource BaselineBrush}"/><Run x:Name="TRefText" Text="—"/>
-                            </TextBlock>
-                            <TextBlock Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                                <Run Text="Real (simulado): " Foreground="#E6E6E6"/><Run x:Name="TRealText" Text="—"/>
-                            </TextBlock>
-                            <TextBlock x:Name="TMlTitulo" Text="" Style="{StaticResource CaptionText}" FontSize="11" Opacity=".75" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TMlText" Text="" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TMlSupuesto" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock x:Name="TMlGasto" Text="" Style="{StaticResource CaptionText}" Foreground="#E6E6E6" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TMlEstado" Text="" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -227,8 +226,8 @@
                         <Grid>
                             <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="arena" Color="{StaticResource MlBrush}" Tamano="16"/><TextBlock Text="Horas que faltan para vaciarse" Style="{StaticResource SectionTitleText}"/></StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
-                                <TextBlock Text="● baseline" Foreground="{StaticResource BaselineBrush}" FontSize="12" VerticalAlignment="Center"/>
-                                <TextBlock Text="● ML" Foreground="{StaticResource MlBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TRefText" Text="● Método simple" Foreground="{StaticResource BaselineBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TIaText" Text="● IA" Foreground="{StaticResource MlBrush}" FontSize="12" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
                         <Canvas x:Name="GraficoTiempo" Grid.Row="1"/>
@@ -320,10 +319,10 @@
                                                 Style="{StaticResource AccentButtonStyle}" ToolTipService.ToolTip="Pausar o reanudar">
                                             <FontIcon x:Name="PausaIcon" Glyph="&#xE769;" FontSize="14"/>
                                         </Button>
-                                        <Slider x:Name="VelocidadSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="50" StepFrequency="1"
+                                        <Slider x:Name="VelocidadSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" StepFrequency="1"
                                                 VerticalAlignment="Center" ValueChanged="Velocidad_Changed"/>
                                         <Border Grid.Column="2" Background="{StaticResource IconoAguaBrush}" CornerRadius="8" Padding="8,3" VerticalAlignment="Center">
-                                            <TextBlock x:Name="VelocidadText" Text="60×" MinWidth="40" TextAlignment="Center" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="VelocidadText" Text="1×" MinWidth="40" TextAlignment="Center" FontWeight="SemiBold"/>
                                         </Border>
                                     </Grid>
                                     <Grid ColumnSpacing="8">
@@ -336,7 +335,21 @@
                                             <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE72C;" FontSize="13"/><TextBlock Text="Reiniciar"/></StackPanel>
                                         </Button>
                                     </Grid>
+                                    <TextBlock Text="1× es tiempo real, con la fecha de hoy. Acelera para ver cómo la IA aprende durante varios días; «Reiniciar» vuelve a hoy." Style="{StaticResource CaptionText}"/>
                                     <TextBlock x:Name="EscenarioDescripcion" Style="{StaticResource CaptionText}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Tipo de casa -->
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="gota" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="¿Cuánta agua gasta la casa?" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                        <TextBlock x:Name="HogarLitrosText" Text="" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{StaticResource AguaBrush}"/>
+                                    </Grid>
+                                    <ComboBox x:Name="HogarCombo" HorizontalAlignment="Stretch" SelectionChanged="Hogar_Changed" AutomationProperties.Name="Tipo de casa"/>
+                                    <Slider x:Name="HogarSlider" StepFrequency="10" Minimum="350" Maximum="750" Value="550" ValueChanged="HogarLitros_Changed" AutomationProperties.Name="Litros al día"/>
+                                    <TextBlock x:Name="HogarText" Style="{StaticResource CaptionText}"/>
                                 </StackPanel>
                             </Border>
 
@@ -396,6 +409,14 @@
                                     </Grid>
                                     <TextBlock Text="Apágalo para quitarlo del circuito y ver qué pasa. También puedes hacer clic en una pieza o en su cable en el modelo 3D." Style="{StaticResource CaptionText}"/>
                                     <StackPanel x:Name="ComponentesPanel" Spacing="2"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource PanelCard}">
+                                <StackPanel Spacing="6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8"><c:Icono Nombre="resistencia" Color="{StaticResource AccentTextFillColorPrimaryBrush}" Tamano="17"/><TextBlock Text="Resistencias" Style="{StaticResource SectionTitleText}"/></StackPanel>
+                                    <TextBlock Text="Pulsa una para resaltarla en el circuito y ver sus ohmios, sus colores y para qué sirve. También puedes pulsarla en el 3D." Style="{StaticResource CaptionText}"/>
+                                    <StackPanel x:Name="ResistenciasPanel" Spacing="0"/>
                                 </StackPanel>
                             </Border>
 

@@ -304,6 +304,7 @@ public sealed partial class EscenaTanque
         "SensorUltrasonico" => "SensorUltrasonico",
         "Bomba" => "Bomba",
         "Arduino" or "Esp32" or "Rele" or "Lcd" or "LedVerde" or "LedAmbar" or "LedRojo" or "Buzzer" => "Caja",
+        not null when componente.StartsWith("res_") => "Caja",
         _ => null
     };
 
@@ -619,7 +620,7 @@ public sealed partial class EscenaTanque
         // Componentes quitados: quedan como fantasmas que se pueden pulsar para volver a agregarlos.
         foreach (var pieza in _piezas)
         {
-            if (pieza.Componente is not { } componente || !ausentes.Contains(componente)) continue;
+            if ((pieza.Dueno ?? pieza.Componente) is not { } componente || !ausentes.Contains(componente)) continue;
             pieza.OpacidadActual = .12f;
             pieza.Encendido = 0;
         }

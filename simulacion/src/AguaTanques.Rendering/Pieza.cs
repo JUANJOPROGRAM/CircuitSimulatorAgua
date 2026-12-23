@@ -22,6 +22,9 @@ internal sealed class Pieza(string nombre, Mesh mesh, Rgb color, double brillo =
     /// <summary>Componente que se elige o se quita al pulsar la pieza (nombre del enum Componente), "Tanque" o "Agua".</summary>
     public string? Componente { get; init; }
 
+    /// <summary>Componente del que depende la pieza cuando se elige por separado (la resistencia de un LED); null = <see cref="Componente"/>.</summary>
+    public string? Dueno { get; set; }
+
     /// <summary>Opacidad propia del material: 1 opaco; el agua y el acrílico son translúcidos.</summary>
     public double Opacidad { get; init; } = 1;
 

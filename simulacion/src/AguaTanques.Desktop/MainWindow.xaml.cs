@@ -22,7 +22,7 @@ namespace AguaTanques.Desktop;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
-    private static readonly DateTime Inicio = new(2026, 9, 7, 6, 0, 0); // lunes, 6:00
+    private static readonly System.Globalization.CultureInfo Es = new("es-PE");
     private readonly ModeloConsumo _modelo;
     private readonly Simulador _sim;
     private readonly Dictionary<Componente, ToggleSwitch> _interruptores = [];
@@ -32,7 +32,9 @@ public sealed partial class MainWindow : Window
     private readonly AlarmaSonora _alarma = new();
     private readonly UpdateManager _actualizaciones = new();
     private ComboBox _forma = null!;
-    private double _velocidad = 60, _ultimoRebose, _acumPanel;
+    /// <summary>La simulación sigue la hora de este equipo (1× y sin pausas desde que empezó).</summary>
+    private bool _enVivo = true;
+    private double _velocidad = 1, _ultimoRebose, _acumPanel;
     private bool _pausa, _sincronizando, _guiaMostrada;
     private string? _seleccion;
 
@@ -45,10 +47,9 @@ public sealed partial class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
 
         _modelo = new ModeloIncrustado().Cargar();
-        _sim = new Simulador(Preajustes.Laboratorio, Escenarios.Predefinidos[0], _modelo, Inicio);
+        _sim = new Simulador(Preajustes.Laboratorio, Escenarios.Predefinidos[0], _modelo, Ahora());
         ModeloText.Text = _modelo.Aviso ?? $"Modelo de IA incrustado: {NombreModelo(_modelo.Tipo)} " +
             $"({(_modelo.SuperaBaseline ? "supera al baseline" : "no supera al baseline")}), entrenado con datos sintéticos.";
-        TMlTitulo.Text = $"IA: {NombreModelo(_modelo.Tipo)} (ec. 6) · método simple: ec. 5";
         Closed += (_, _) => _alarma.Dispose();
         Codigo.Cerrar += (_, _) => Pestanas.SelectedItem = TabSimular;
         var ico = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
@@ -95,7 +96,15 @@ public sealed partial class MainWindow : Window
 
     private void Avanzar(double elapsed)
     {
-        if (!_pausa) _sim.Avanzar(elapsed * _velocidad);
+        if (_pausa || _velocidad != 1) _enVivo = false;
+        if (_enVivo)
+        {
+            // En tiempo real se sigue el reloj del equipo, también tras minimizar o suspender. Se avanza por pasos completos del
+            // simulador (10 s) y como mucho 1 h por cuadro, para no congelar la ventana al ponerse al día.
+            var atraso = Math.Min(3600, (DateTime.Now - _sim.Reloj).TotalSeconds);
+            if (atraso >= Simulador.PasoS) _sim.Avanzar(Math.Floor(atraso / Simulador.PasoS) * Simulador.PasoS);
+        }
+        else if (!_pausa) _sim.Avanzar(elapsed * _velocidad);
         EnviarEstado();
         _acumPanel += elapsed;
         if (_acumPanel >= .12)
@@ -150,7 +159,7 @@ public sealed partial class MainWindow : Window
         NivelValorText.Text = $"{_sim.NivelRealM * 100:F1} cm";
         MostrarAlarma();
         MostrarPronostico();
-        RelojText.Text = $"{_sim.Reloj:dddd dd/MM HH:mm}".ToLowerInvariant() + (_pausa ? " · en pausa" : $" · {VelocidadText.Text}");
+        RelojText.Text = _sim.Reloj.ToString("dddd d MMM · HH:mm", Es) + (_pausa ? " · en pausa" : _enVivo ? " · tiempo real" : $" · simulado {VelocidadText.Text}");
 
         if (!NivelSlider.FocusState.HasFlag(FocusState.Pointer))
         {
@@ -174,36 +183,64 @@ public sealed partial class MainWindow : Window
         {
             TMlFecha.Text = "Sin predicción";
             TMlText.Text = "falta el ESP32 o está mal conectado";
+            TMlSupuesto.Text = "";
         }
         else if (_sim.TiempoMLH is { } ml)
         {
-            (TMlFecha.Text, var falta) = FechaIa(ml);
-            TMlText.Text = ml <= 0 ? "ya llegó a la reserva mínima" : $"en {falta}, con el horario de agua previsto";
+            (TMlFecha.Text, TMlText.Text) = FechaIa(ml);
+            TMlSupuesto.Text = ml <= 0 ? "Solo queda la reserva mínima" : "Contando el agua que llegará de la red";
         }
         else if (_sim.TiempoSinRedH is { } sinRed)
         {
-            (TMlFecha.Text, var falta) = FechaIa(sinRed);
-            TMlText.Text = $"en {falta}, si no llega agua de la red";
+            (TMlFecha.Text, TMlText.Text) = FechaIa(sinRed);
+            TMlSupuesto.Text = "Con el agua de ahora, si no llega más";
         }
         else
         {
             TMlFecha.Text = "Más de 30 días";
             TMlText.Text = "casi no se está gastando agua";
+            TMlSupuesto.Text = "";
         }
-        TRefText.Text = _sim.TiempoBaselineH is { } b ? $"{Fecha(b)} ({Horas(b)})" : "—";
-        TRealText.Text = _sim.TiempoRealH is { } r ? $"{Fecha(r)} ({Horas(r)})" : "no se vacía, la red lo rellena";
+
+        // Lo que la IA ha aprendido de esta casa, o qué acaba de cambiar la estimación.
+        var perfil = _sim.Perfil;
+        var horas = (int)Math.Round(perfil.DiasAprendidos * 24);
+        TMlGasto.Text = horas == 0 ? "Aún no conoce esta casa: usa una típica" : $"Esta casa gasta unos {Litros(perfil.ConsumoDiarioL)} L al día";
+        TMlEstado.Text = _sim.Alarma == EstadoAlarma.Alto ? "Tanque lleno: estimación recalculada"
+            : _sim.BombaEncendida && _sim.Abastecimiento && _sim.Presente(Componente.Bomba) ? "Llenándose: el tiempo va subiendo"
+            : horas == 0 ? "Empieza a aprender en la primera hora"
+            : horas < 48 ? $"Aprendiendo: {horas} h de consumo medido" : $"Aprendido de {horas / 24} días de consumo";
+        TRefText.Text = $"● Método simple: {Horas(_sim.TiempoBaselineH)}";
+        TIaText.Text = $"● IA: {Horas(_sim.TiempoMLH ?? _sim.TiempoSinRedH)}";
     }
 
     /// <summary>La IA predice por horas completas: la fecha se cuenta desde el inicio de la hora actual, sin minutos inventados.</summary>
-    private (string Fecha, string Falta) FechaIa(double horas)
+    private (string Falta, string Fecha) FechaIa(double horas)
     {
-        if (horas <= 0) return ("Ahora", "");
+        if (horas <= 0) return ("Ya se acabó", "");
         var fin = _sim.Reloj.Date.AddHours(_sim.Reloj.Hour + horas);
-        return ($"{fin:ddd dd/MM HH:mm}", Horas((fin - _sim.Reloj).TotalHours));
+        var falta = (int)Math.Round((fin - _sim.Reloj).TotalHours);
+        var texto = falta switch
+        {
+            < 1 => "En menos de 1 hora",
+            1 => "En 1 hora",
+            < 24 => $"En {falta} horas",
+            _ => $"En {falta / 24} {(falta / 24 == 1 ? "día" : "días")}" + (falta % 24 == 0 ? "" : $" y {falta % 24} h")
+        };
+        return (texto, fin.ToString("dddd d 'de' MMMM, HH:mm", Es));
     }
 
-    /// <summary>Fecha y hora simuladas en que se vaciaría el tanque, p. ej. "mié 09/09 · 18:40".</summary>
-    private string Fecha(double horas) => $"{_sim.Reloj.AddHours(horas):ddd dd/MM HH:mm}";
+    private static string Litros(double l) => l.ToString(l < 100 ? "0.#" : "0", Es);
+
+    /// <summary>Fecha y hora de este equipo, al minuto.</summary>
+    private static DateTime Ahora() => DateTime.Now is var n ? new DateTime(n.Year, n.Month, n.Day, n.Hour, n.Minute, 0) : default;
+
+    private void ReiniciarSimulacion()
+    {
+        _sim.Reiniciar(Ahora());
+        _enVivo = true;
+        _ultimoRebose = 0;
+    }
 
     // ---- Alarma: colores de la tarjeta, aviso grande sobre el 3D y sonido del buzzer -----------------------------------
 
@@ -483,6 +520,7 @@ public sealed partial class MainWindow : Window
         _sincronizando = true;
         foreach (var e in Escenarios.Predefinidos) EscenarioCombo.Items.Add(e.Nombre);
         EscenarioCombo.SelectedIndex = 0;
+        foreach (var h in TipoHogar.Todos) HogarCombo.Items.Add($"{h.Nombre} · {h.MinL:F0} a {h.MaxL:F0} L al día");
         _sincronizando = false;
 
         foreach (var c in Enum.GetValues<Componente>())
@@ -512,6 +550,8 @@ public sealed partial class MainWindow : Window
             _nombresComponente[c] = nombre;
             ComponentesPanel.Children.Add(fila);
         }
+
+        foreach (var r in InfoResistencia.Todas) ResistenciasPanel.Children.Add(FilaResistencia(r));
 
         foreach (var conexion in _sim.Conexiones)
         {
@@ -591,6 +631,7 @@ public sealed partial class MainWindow : Window
         var e = _sim.Escenario;
         EscenarioDescripcion.Text = e.Descripcion + " Los consumos son supuestos sintéticos, escalados a la capacidad de este tanque.";
         ConsumoBox.Value = Math.Round(_sim.ConsumoDiarioL, 2);
+        SincronizarHogar();
         TemperaturaSlider.Value = _sim.TemperaturaAireC;
         RuidoSlider.Value = _sim.RuidoSensorCm;
         var (ini, fin) = VentanaDe(e.Horario);
@@ -659,6 +700,7 @@ public sealed partial class MainWindow : Window
 
     private (string, string?) Describir(string componente)
     {
+        if (InfoResistencia.Buscar(componente) is { } r) return (r.Titulo, r.Funcion);
         if (Enum.TryParse<Componente>(componente, out var c))
             return (Descripciones.Nombre(c) + (_sim.Presente(c) ? "" : " · quitado"), _sim.Presente(c) ? Descripciones.Funcion(c) : "Clic para ver cómo volver a agregarlo.");
         return componente == "Agua"
@@ -669,12 +711,41 @@ public sealed partial class MainWindow : Window
     private void Seleccionar(string componente)
     {
         _seleccion = componente;
-        if (Enum.TryParse<Componente>(componente, out _)) Pestanas.SelectedItem = TabComponentes; // la ficha de la pieza está en «Piezas»
+        if (Enum.TryParse<Componente>(componente, out _) || InfoResistencia.Buscar(componente) is not null) Pestanas.SelectedItem = TabComponentes; // la ficha de la pieza está en «Piezas»
         MostrarSeleccion();
+    }
+
+    /// <summary>Fila de la lista de resistencias: sus bandas de color, el valor y dónde va. Al pulsarla se resalta en el 3D.</summary>
+    private Button FilaResistencia(InfoResistencia r)
+    {
+        var bandas = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var color in r.Colores) bandas.Children.Add(new Border { Width = 4, Height = 14, Background = new SolidColorBrush(color) });
+        var cuerpo = new Border { Background = Brocha("#D6BA80"), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 0, 6, 0), Height = 14, Child = bandas, VerticalAlignment = VerticalAlignment.Center };
+        var fila = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        fila.Children.Add(cuerpo);
+        fila.Children.Add(new TextBlock { Text = r.Valor, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, MinWidth = 48 });
+        fila.Children.Add(new TextBlock { Text = r.Lugar, Opacity = .8 });
+        var boton = new Button { Content = fila, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(6, 6, 6, 6) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(boton, r.Titulo);
+        boton.Click += (_, _) =>
+        {
+            Vista.Seleccionado = r.Id;
+            Seleccionar(r.Id);
+            PanelScroll.ChangeView(null, 0, null);
+        };
+        return boton;
     }
 
     private void MostrarSeleccion()
     {
+        if (InfoResistencia.Buscar(_seleccion) is { } r)
+        {
+            SeleccionCard.Visibility = Visibility.Visible;
+            SeleccionTitulo.Text = r.Titulo;
+            SeleccionDetalle.Text = $"Valor: {r.Valor} (±5 %)\nColores: {r.Bandas}\n\n{r.Funcion}\n\nSi falta: {r.SiFalta}";
+            SeleccionBoton.Visibility = Visibility.Collapsed;
+            return;
+        }
         if (_seleccion is null || !Enum.TryParse<Componente>(_seleccion, out var c))
         {
             SeleccionCard.Visibility = _seleccion is null ? Visibility.Collapsed : Visibility.Visible;
@@ -732,8 +803,7 @@ public sealed partial class MainWindow : Window
     private void Reiniciar_Click(object sender, RoutedEventArgs e)
     {
         _sim.Escenario = Escenarios.Predefinidos[Math.Max(0, EscenarioCombo.SelectedIndex)];
-        _sim.Reiniciar();
-        _ultimoRebose = 0;
+        ReiniciarSimulacion();
         if (Vista.Escena is { } escena) escena.OffsetSensor = new Vector2((float)_sim.Parametros.SensorOffsetXM, (float)_sim.Parametros.SensorOffsetZM);
         SincronizarCondiciones();
         MostrarSeleccion();
@@ -748,9 +818,57 @@ public sealed partial class MainWindow : Window
     private void Condiciones_Changed(object sender, object e)
     {
         if (_sim is null || _sincronizando) return;
-        if (!double.IsNaN(ConsumoBox.Value)) _sim.ConsumoDiarioL = ConsumoBox.Value;
+        if (!double.IsNaN(ConsumoBox.Value) && Math.Abs(ConsumoBox.Value - _sim.ConsumoDiarioL) > .01)
+        {
+            _sim.ConsumoDiarioL = ConsumoBox.Value;
+            SincronizarHogar();
+        }
         _sim.TemperaturaAireC = TemperaturaSlider.Value;
         _sim.RuidoSensorCm = RuidoSlider.Value;
+    }
+
+    // ---- Tipo de casa: litros al día de una casa real; el simulador los escala a este tanque ---------------------------
+
+    private void Hogar_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_sim is null || _sincronizando || HogarCombo.SelectedIndex < 0) return;
+        FijarHogar(TipoHogar.Todos[HogarCombo.SelectedIndex].TipicoL);
+    }
+
+    private void HogarLitros_Changed(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_sim is null || _sincronizando) return;
+        FijarHogar(e.NewValue);
+    }
+
+    private void FijarHogar(double litrosDia)
+    {
+        _sim.FactorHogar = litrosDia / _sim.Escenario.ConsumoDiarioL;
+        SincronizarHogar(HogarCombo.SelectedIndex);
+        var antes = _sincronizando;
+        _sincronizando = true;
+        ConsumoBox.Value = Math.Round(_sim.ConsumoDiarioL, 2);
+        _sincronizando = antes;
+    }
+
+    /// <param name="tipo">Tipo elegido por el usuario; si es null se deduce del consumo.</param>
+    private void SincronizarHogar(int? tipo = null)
+    {
+        var antes = _sincronizando;
+        _sincronizando = true;
+        var litros = _sim.FactorHogar * _sim.Escenario.ConsumoDiarioL;
+        var i = tipo ?? TipoHogar.IndiceDe(litros);
+        var h = TipoHogar.Todos[i];
+        HogarCombo.SelectedIndex = i;
+        // Primero se abre el rango: si no, el deslizador recortaría el valor al rango anterior.
+        HogarSlider.Minimum = 0;
+        HogarSlider.Maximum = h.MaxL;
+        HogarSlider.Minimum = h.MinL;
+        HogarSlider.Value = Math.Clamp(litros, h.MinL, h.MaxL);
+        HogarLitrosText.Text = $"{litros:F0} L al día";
+        HogarText.Text = (Math.Abs(_sim.EscalaCapacidad - 1) < .02 ? "" : $"En este tanque a escala equivale a {Litros(_sim.ConsumoDiarioL)} L al día. ") +
+            "La IA no recibe este dato: lo aprende midiendo el tanque. Rangos supuestos para la simulación.";
+        _sincronizando = antes;
     }
 
     private void Horario_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -765,7 +883,7 @@ public sealed partial class MainWindow : Window
     {
         if (_sim is null || _sincronizando) return;
         AplicarParametros(PresetCombo.SelectedIndex == 1 ? Preajustes.Vivienda : Preajustes.Laboratorio);
-        _sim.Reiniciar();
+        ReiniciarSimulacion();
         SincronizarCondiciones();
     }
 

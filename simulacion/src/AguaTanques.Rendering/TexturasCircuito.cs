@@ -397,7 +397,7 @@ internal static class TexturasCircuito
         {
             p.Box(0, 0, w, 68, color.With());
             p.Box(3, 3, w - 6, 3, tinta.With(.7));
-            p.Text(texto, w / 2.0, 35, Math.Min(44, (w - 8) / (texto.Length * .64)), tinta.With(), "Bahnschrift", center: true, bold: true);
+            p.Text(texto, w / 2.0, 35, Math.Min(44, (w - 8) / (texto.Length * .7)), tinta.With(), "Bahnschrift", center: true, bold: true);
         }) { Escala = 5 };
     }
 
@@ -414,6 +414,13 @@ internal static class TexturasCircuito
         p.Box(0, 116, 32, 16, b3.With());
         p.Box(0, 180, 32, 16, C(212, 175, 55).With());
     }) { Escala = 2 };
+
+    /// <summary>Plaquita con el valor en ohmios, junto a la resistencia.</summary>
+    public static Drawing ValorResistencia(string valor) => new(148, 48, p =>
+    {
+        p.Box(0, 0, 148, 48, C(18, 22, 30).With());
+        p.Text(valor, 74, 25, 38, C(255, 214, 90).With(), "Bahnschrift", center: true, bold: true);
+    }) { Escala = 5 };
 
     public static readonly Rgb Negro = new(20, 20, 22), Marron = new(120, 64, 20), Rojo = new(210, 30, 30), Amarillo = new(240, 210, 30), Violeta = new(130, 50, 170);
 }

@@ -79,6 +79,9 @@ public sealed partial class EscenaTanque
 
     // ---- Posiciones en la protoboard -------------------------------------------------------------------------------------
 
+    /// <summary>Fila de banderitas de los cables: delante de los LEDs y las resistencias, para no taparlos ni quitarles el clic.</summary>
+    private const float ZEtiquetas = -45f, YEtiquetas = 36f;
+
     private static Vector3 Hoyo(int col, bool frente, int k) => new(ProtoC.X + Proto.ColX(col), Proto.Alto, ProtoC.Y + Proto.FilaZ(frente, k));
 
     private Vector3 Riel(bool positivo, float xDeseado)
@@ -122,7 +125,8 @@ public sealed partial class EscenaTanque
         Fija(nombre + "_pines", pinM, Oro, .8, comp, Matrix4x4.Identity);
     }
 
-    private void Resistencia(string nombre, string comp, Vector3 a, Vector3 b, Rgb b1, Rgb b2, Rgb b3)
+    /// <summary>Resistencia con su valor escrito al lado. Se elige sola (id = <paramref name="nombre"/>), pero se atenúa si falta <paramref name="comp"/>.</summary>
+    private void Resistencia(string nombre, string comp, Vector3 a, Vector3 b, string valor, Rgb b1, Rgb b2, Rgb b3)
     {
         var yc = Proto.Alto + 2.4f;
         var med = (a + b) / 2;
@@ -132,9 +136,14 @@ public sealed partial class EscenaTanque
             f.Tubo([a, new Vector3(a.X, yc, a.Z), new Vector3(med.X - dir * 3.15f, yc, med.Z)], .32f, 5);
             f.Tubo([b, new Vector3(b.X, yc, b.Z), new Vector3(med.X + dir * 3.15f, yc, med.Z)], .32f, 5);
         });
-        Fija(nombre + "_patas", patas, Gris, .85, comp, Matrix4x4.Identity);
         var cuerpo = Matrix4x4.CreateScale(1.25f, 6.3f, 1.25f) * Matrix4x4.CreateTranslation(0, -3.15f, 0) * Matrix4x4.CreateRotationZ(-MathF.PI / 2) * Matrix4x4.CreateTranslation(med.X, yc, med.Z);
-        Fija(nombre, _m.Cilindro, new Rgb(255, 255, 255), .4, comp, cuerpo, TexturasCircuito.Resistencia(b1, b2, b3));
+        // El cuerpo va primero: la etiqueta flotante se coloca sobre la primera pieza del componente.
+        var res = Fija(nombre, _m.Cilindro, new Rgb(255, 255, 255), .4, nombre, cuerpo, TexturasCircuito.Resistencia(b1, b2, b3));
+        res.MallaSeleccion = Merge(f => f.Caja(new Vector3(0, .5f, 0), new Vector3(4.4f, 1.3f, 4.4f))); // mide 2,5 mm: sin margen sería difícil pulsarla
+        res.Dueno = comp;
+        Fija(nombre + "_patas", patas, Gris, .85, nombre, Matrix4x4.Identity).Dueno = comp;
+        var z = med.Z + 2.7f; // delante del cuerpo, para que no lo tape
+        Fija(nombre + "_valor", _m.Caja, new Rgb(255, 255, 255), .1, nombre, Bx(new Vector3(med.X, Proto.Alto + .3f, z), new Vector3(7.4f, .5f, 2.4f)), TexturasCircuito.ValorResistencia(valor)).Dueno = comp;
     }
 
     private void ConstruirCircuito()
@@ -244,18 +253,18 @@ public sealed partial class EscenaTanque
             Fija($"ledcuerpo_{l.Id}", _m.Cilindro, l.Cuerpo, .8, l.Comp, Cl(new Vector3(cx, baseY, anodo.Z), 2.5f, 5.8f), emi: l.Emi);
             Fija($"led_{l.Id}", _m.Esfera, l.Domo, .85, l.Comp, Matrix4x4.CreateScale(2.5f) * Matrix4x4.CreateTranslation(cx, baseY + 5.8f, anodo.Z), emi: l.Emi);
             Fija($"ledpatas_{l.Id}", Merge(f => { f.Tubo([anodo, new Vector3(anodo.X, baseY + .5f, anodo.Z)], .32f, 5); f.Tubo([catodo, new Vector3(catodo.X, baseY + .5f, catodo.Z)], .32f, 5); }), Gris, .85, l.Comp, Matrix4x4.Identity);
-            Resistencia($"res_{l.Id}", l.Comp, Hoyo(l.Col0, true, 2), Hoyo(l.Col0 + 4, true, 2), r220.Item1, r220.Item2, r220.Item3);
+            Resistencia($"res_{l.Id}", l.Comp, Hoyo(l.Col0, true, 2), Hoyo(l.Col0 + 4, true, 2), "220 Ω", r220.Item1, r220.Item2, r220.Item3);
             // Del pin del Arduino al hoyo del resistor y del cátodo al riel de tierra.
             NuevoCable($"{l.Id}_senal", l.Comp, ["Arduino"], l.Cable, default, Ext.Dupont, Hoyo(l.Col0, true, 0), Ext.Jumper, Canal(25, l.Canal), clave: l.Clave,
-                etiqueta: (new Vector3(Hoyo(l.Col0, true, 0).X, 27, l.Id == "ambar" ? -70 : -62), l.Destino, 17));
+                etiqueta: (new Vector3(Hoyo(l.Col0, true, 0).X, YEtiquetas, ZEtiquetas), l.Destino, 16.6f));
             NuevoCable($"{l.Id}_gnd", l.Comp, [], Negro, Hoyo(l.Col0 + 5, true, 1), Ext.Jumper, Riel(false, Hoyo(l.Col0 + 5, true, 1).X), Ext.Jumper, Plano);
         }
 
         // ---- DS18B20: pull-up de 4,7 kΩ y empalme del cable de la sonda ----
         var amarilloDupont = new Rgb(245, 214, 30);
-        Resistencia("res_dsx", "Ds18b20", Hoyo(39, true, 2), Hoyo(43, true, 2), TexturasCircuito.Amarillo, TexturasCircuito.Violeta, TexturasCircuito.Rojo);
+        Resistencia("res_dsx", "Ds18b20", Hoyo(39, true, 2), Hoyo(43, true, 2), "4,7 kΩ", TexturasCircuito.Amarillo, TexturasCircuito.Violeta, TexturasCircuito.Rojo);
         NuevoCable("ds_senal", "Ds18b20", ["Arduino"], amarilloDupont, default, Ext.Dupont, Hoyo(39, true, 0), Ext.Jumper, Canal(25, -51), clave: "Ds18b20.DATA",
-            etiqueta: (new Vector3(Hoyo(39, true, 0).X, 27, -70), "DQ", 17));
+            etiqueta: (new Vector3(Hoyo(39, true, 0).X, YEtiquetas, ZEtiquetas), "DQ", 16.6f));
         NuevoCable("ds_pullup", "Ds18b20", [], Rojo, Hoyo(43, true, 1), Ext.Jumper, Riel(true, Hoyo(43, true, 1).X), Ext.Jumper, Plano);
         var emp = new Vector3(Empalme.X, 0, Empalme.Y);
         Fija("ds_empalme", _m.Cilindro, new Rgb(20, 20, 22), .4, "Ds18b20", Cl(emp, 3f, 6f));
@@ -266,10 +275,10 @@ public sealed partial class EscenaTanque
         NuevoCableMundo("ds_cable", "Ds18b20", "Sonda", 1.5f, new Rgb(20, 20, 22));
 
         // ---- Divisor de tensión 1 kΩ / 2 kΩ para RX2 del ESP32 ----
-        Resistencia("res_r1", "Esp32", Hoyo(46, true, 2), Hoyo(50, true, 2), TexturasCircuito.Marron, TexturasCircuito.Negro, TexturasCircuito.Rojo);
-        Resistencia("res_r2", "Esp32", Hoyo(50, true, 4), Hoyo(54, true, 4), TexturasCircuito.Rojo, TexturasCircuito.Negro, TexturasCircuito.Rojo);
+        Resistencia("res_r1", "Esp32", Hoyo(46, true, 2), Hoyo(50, true, 2), "1 kΩ", TexturasCircuito.Marron, TexturasCircuito.Negro, TexturasCircuito.Rojo);
+        Resistencia("res_r2", "Esp32", Hoyo(50, true, 3), Hoyo(54, true, 3), "2 kΩ", TexturasCircuito.Rojo, TexturasCircuito.Negro, TexturasCircuito.Rojo);
         NuevoCable("esp_tx", "Esp32", ["Arduino"], new Rgb(150, 230, 60), default, Ext.Dupont, Hoyo(46, true, 0), Ext.Jumper, Canal(25, -48.5f), clave: "Esp32.RX2",
-            etiqueta: (new Vector3(Hoyo(46, true, 0).X, 27, -62), "1k", 17));
+            etiqueta: (new Vector3(Hoyo(46, true, 0).X, YEtiquetas, ZEtiquetas), "1k", 16.6f));
         NuevoCable("esp_rx2", "Esp32", [], new Rgb(30, 170, 140), Hoyo(50, true, 0), Ext.Jumper, espRx2, Ext.Dupont, ZLuegoX(31),
             etiqueta: (new Vector3(118, 33, espRx2.Z), "1k/2k→RX2", 26));
         NuevoCable("esp_gnd_div", "Esp32", [], Negro, Hoyo(54, true, 2), Ext.Jumper, Riel(false, Hoyo(54, true, 2).X), Ext.Jumper, Plano);
@@ -296,7 +305,7 @@ public sealed partial class EscenaTanque
         NuevoCable("rele_gnd", "Rele", [], Negro, relePin0 + new Vector3(0, AltoMacho, Uno.Paso), Ext.Dupont, Riel(false, 72), Ext.Jumper, DelRele(35, 92, -98));
         NuevoCable("rele_in", "Rele", ["Arduino"], new Rgb(50, 120, 235), default, Ext.Dupont, relePin0 + new Vector3(0, AltoMacho, 0), Ext.Dupont,
             (a, b) => [new(a.X, 31, a.Z), new(a.X, 31, -52), new(96, 31, -52), new(96, 31, b.Z), new(b.X, 31, b.Z)], clave: "Rele.IN",
-            etiqueta: (new Vector3(57, 33, -52), "IN", 17));
+            etiqueta: (new Vector3(80, YEtiquetas, ZEtiquetas), "IN", 16.6f));
         NuevoCable("rele_com", "Rele", [], Rojo, postePos + new Vector3(0, 5, 0), Ext.Terminal, bornCOM, Ext.Terminal, XLuegoZ(42), radio: 1.25f);
         _bornNO = bornNO;
         _posteNeg = posteNeg + new Vector3(0, 5, 0);

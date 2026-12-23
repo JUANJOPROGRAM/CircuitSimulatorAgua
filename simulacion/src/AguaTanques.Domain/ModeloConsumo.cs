@@ -35,6 +35,8 @@ public sealed class ModeloConsumo
     public IReadOnlyList<ArbolRegresion>? Arboles { get; }
     public double BaseArboles { get; }
     public double EscalaArboles { get; }
+    /// <summary>Consumo diario medio de la casa con la que se entrenó [L/día]; 0 si el JSON no lo trae.</summary>
+    public double ConsumoDiarioReferenciaL { get; init; }
     /// <summary>Texto si el modelo es el de reserva (no se encontró el JSON incrustado).</summary>
     public string? Aviso { get; init; }
 
