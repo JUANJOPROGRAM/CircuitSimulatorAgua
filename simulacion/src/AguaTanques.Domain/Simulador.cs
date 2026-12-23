@@ -150,6 +150,7 @@ public sealed class Simulador
             new Conexion(Componente.LedAmbar, "ANODO", "D5", "D5"), new Conexion(Componente.LedRojo, "ANODO", "D6", "D6"),
             new Conexion(Componente.Lcd, "SDA", "A4", "A4"), new Conexion(Componente.Lcd, "SCL", "A5", "A5"),
             new Conexion(Componente.Esp32, "RX2", "D1", "D1"), // RX2 del ESP32 ← TX (D1) del Arduino, con divisor de tensión
+            new Conexion(Componente.Esp32, "TX2", "D0", "D0"), // TX2 del ESP32 → RX (D0) del Arduino: devuelve la predicción para el LCD
         });
         _filtro = new FiltroDistancia(_p.Alfa);
         _control = new ControlBomba();
@@ -267,7 +268,9 @@ public sealed class Simulador
     private bool Operativo(Componente c) => Presente(c) && ConexionesOk(c);
     private bool ArduinoOk => Presente(Componente.Arduino);
     private bool SensorOk => ArduinoOk && Operativo(Componente.SensorUltrasonico);
-    private bool Esp32Ok => Operativo(Componente.Esp32);
+    private bool SenalOk(string senal) => _conexiones.All(x => x.Componente != Componente.Esp32 || x.Senal != senal || x.Correcta);
+    /// <summary>El ESP32 recibe los datos (RX2) y puede predecir. El cable de vuelta (TX2) solo afecta al LCD.</summary>
+    public bool Esp32Ok => Presente(Componente.Esp32) && SenalOk("RX2");
 
     private double Gauss()
     {
@@ -355,15 +358,30 @@ public sealed class Simulador
         // En h_max la bomba corta (operación normal): solo pita si el nivel pasa h_max + Δh, es decir, si el control falló.
         Sobrellenado = NivelMedidoM is double nm && nm >= _p.HMaxM + _p.DeltaHM;
         BuzzerSonando = ard && Operativo(Componente.Buzzer) && (Alarma is EstadoAlarma.Bajo or EstadoAlarma.Critico || (Alarma == EstadoAlarma.Alto && Sobrellenado));
-        if (ard && Operativo(Componente.Lcd))
-        {
-            string l1 = NivelMedidoM is double n2 && VolumenMedidoL is double v2 ? $"N:{n2 * 100:F1}cm V:{v2:F0}L" : "N:---cm V:---L";
-            string est = Alarma switch { EstadoAlarma.Normal => "Normal", EstadoAlarma.Bajo => "BAJO", EstadoAlarma.Critico => "CRITICO", EstadoAlarma.Alto => "ALTO", _ => "SIN LECT" };
-            string l2 = $"{est} B:{(BombaEncendida ? "ON" : "OFF")}";
-            LineasLcd = new[] { Ajustar16(l1), Ajustar16(l2) };
-        }
-        else LineasLcd = Array.Empty<string>();
+        ActualizarLcd();
         ConstruirAvisos();
+    }
+
+    /// <summary>Pantalla 16×2, igual que en el firmware: arriba los litros y el estado; abajo, cuándo se acaba el agua según el ESP32.</summary>
+    private void ActualizarLcd()
+    {
+        if (!ArduinoOk || !Operativo(Componente.Lcd)) { LineasLcd = Array.Empty<string>(); return; }
+        string litros = VolumenMedidoL is not double v ? "-- L" : v < 10000 ? $"{v:F0} L" : $"{v / 1000:F0} m3";
+        string estado = Alarma switch
+        {
+            EstadoAlarma.Normal => "NORMAL", EstadoAlarma.Bajo => "POCA AGUA", EstadoAlarma.Critico => "CRITICO",
+            EstadoAlarma.Alto => Sobrellenado ? "REBOSE!" : "LLENO", _ => "SIN LECTURA"
+        };
+        LineasLcd = new[] { litros + estado.PadLeft(16 - litros.Length), Ajustar16(TextoVaciado()) };
+    }
+
+    private string TextoVaciado()
+    {
+        if (!Esp32Ok || !SenalOk("TX2") || _modelo is null || VolumenMedidoL is null) return "Sin prediccion";
+        if ((TiempoMLH ?? TiempoSinRedH) is not double horas) return "Acaba en +30 d";
+        if (horas <= 0) return "Agua acabada";
+        int h = Prediccion.HorasRestantes(Reloj, horas);
+        return h < 1 ? "Acaba en <1 h" : h < 24 ? $"Acaba en {h} h" : $"Acaba en {h / 24}d {h % 24}h";
     }
 
     private static string Ajustar16(string s) => (s.Length > 16 ? s[..16] : s).PadRight(16);
@@ -399,7 +417,9 @@ public sealed class Simulador
         if (!Presente(Componente.Bomba)) a.Add("Sin bomba: no hay ingreso de agua al tanque.");
         if (!Presente(Componente.Esp32))
             a.Add("Sin ESP32: no se publica ni se predice en el servidor (no hay tiempo al vaciado). El control local sigue funcionando.");
-        else if (!ConexionesOk(Componente.Esp32))
+        else if (Esp32Ok && !SenalOk("TX2"))
+            a.Add($"ESP32 con TX2 en {_conexiones.First(x => x.Senal == "TX2").PinActual}: la predicción no llega al Arduino (se espera D0) y el LCD no la muestra.");
+        else if (!Esp32Ok)
             a.Add($"ESP32 con RX2 en {PinActual(Componente.Esp32)}: no recibe los datos del Arduino (se espera D1); no hay predicción.");
         if (!Presente(Componente.Buzzer)) a.Add("Sin buzzer: las alarmas no suenan, solo se ven en los LEDs y el LCD.");
         else if (!ConexionesOk(Componente.Buzzer)) a.Add($"Buzzer en {PinActual(Componente.Buzzer)}: el Arduino usa D8, no suena.");
@@ -480,6 +500,7 @@ public sealed class Simulador
             }
         }
         if (_realSucio) { _realSucio = false; TiempoRealH = CalcularTiempoReal(); }
+        ActualizarLcd();
     }
 
     /// <summary>Simula hacia adelante la verdad física (sin ruido) con el escenario hasta llegar a V_min; pasos de 1 min, hasta 7 días.</summary>

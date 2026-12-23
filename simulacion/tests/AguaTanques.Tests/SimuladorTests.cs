@@ -164,6 +164,29 @@ public class SimuladorTests
     }
 
     [Fact]
+    public void LCD_muestra_litros_estado_y_cuando_se_acaba_el_agua()
+    {
+        var m = new AguaTanques.Infrastructure.ModeloIncrustado().Cargar();
+        var s = new Simulador(new ParametrosTanque(), Escenarios.Predefinidos[0], m, Fabrica.LunesA0.AddHours(12));
+        void Lcd(string estado, string abajo)
+        {
+            Assert.All(s.LineasLcd, l => Assert.Equal(16, l.Length));
+            Assert.Matches(@"^\d+ L +" + estado + "$", s.LineasLcd[0]);
+            Assert.Matches("^" + abajo + " *$", s.LineasLcd[1]);
+        }
+        s.FijarNivel(0.9); Lcd("NORMAL", @"Acaba en (\d+d )?\d+ ?h");
+        s.FijarNivel(1.29); s.Avanzar(10); Lcd("LLENO", @"Acaba en .+");
+        s.FijarNivel(1.34); s.Avanzar(10); Lcd("REBOSE!", @"Acaba en .+");
+        s.FijarNivel(0.2); s.Avanzar(10); Lcd("POCA AGUA", @"Acaba en .+");
+        s.FijarNivel(0.05); s.Avanzar(10); Lcd("CRITICO", "Agua acabada");
+        s.FijarNivel(0.9); s.Avanzar(60);
+        s.Conectar(Componente.Esp32, "TX2", "D4"); s.Avanzar(60);
+        Lcd("NORMAL", "Sin prediccion"); Assert.NotNull(s.TiempoMLH ?? s.TiempoSinRedH); // la app sí la tiene: solo falla el cable de vuelta
+        s.Conectar(Componente.Esp32, "TX2", "D0"); s.Conectar(Componente.Esp32, "RX2", "D4"); s.Avanzar(60);
+        Lcd("NORMAL", "Sin prediccion"); Assert.Null(s.TiempoMLH ?? s.TiempoSinRedH);
+    }
+
+    [Fact]
     public void Corte_de_servicio_sin_agua_las_primeras_48_h()
     {
         var s = Fabrica.Crear(e: Escenarios.Predefinidos[2], inicio: Fabrica.LunesA0);

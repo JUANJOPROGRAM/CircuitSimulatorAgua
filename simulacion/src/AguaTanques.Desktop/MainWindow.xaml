@@ -27,7 +27,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="210"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Indicadores -->
@@ -194,8 +194,26 @@
                 </Border>
             </Grid>
 
-            <!-- Gráficos en vivo -->
-            <Grid Grid.Row="2" Padding="14,10,14,14" ColumnSpacing="10">
+            <!-- Gráficos en vivo: panel que se despliega, se amplía y se oculta -->
+            <StackPanel Grid.Row="2" Padding="14,8,14,12" Spacing="8">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Button x:Name="GraficosBoton" Click="Graficos_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="12" Padding="14,7"
+                        AutomationProperties.Name="Mostrar u ocultar los gráficos">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <c:Icono Nombre="grafico" Color="{StaticResource AguaBrush}" Tamano="16"/>
+                        <TextBlock Grid.Column="1" Text="Gráficos" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="Nivel de agua y horas que faltan para vaciarse" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="GraficosAccion" Grid.Column="3" Text="Mostrar" FontSize="13" VerticalAlignment="Center"/>
+                        <FontIcon x:Name="GraficosFlecha" Grid.Column="4" Glyph="&#xE70E;" FontSize="12"/>
+                    </Grid>
+                </Button>
+                <Button x:Name="AmpliarBoton" Grid.Column="1" Click="AmpliarGraficos_Click" Visibility="Collapsed" CornerRadius="12" Padding="14,7" VerticalAlignment="Stretch">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon x:Name="AmpliarIcono" Glyph="&#xE740;" FontSize="12"/><TextBlock x:Name="AmpliarTexto" Text="Ampliar" FontSize="13"/></StackPanel>
+                </Button>
+            </Grid>
+            <Grid x:Name="GraficosContenido" Height="170" ColumnSpacing="10" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
@@ -234,6 +252,7 @@
                     </Grid>
                 </Border>
             </Grid>
+            </StackPanel>
         </Grid>
 
         <!-- Visor del código: cubre la zona izquierda cuando se abre desde la barra lateral o la barra de vistas. -->

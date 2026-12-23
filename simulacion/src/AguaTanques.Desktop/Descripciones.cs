@@ -50,7 +50,7 @@ public static class Descripciones
         Componente.LedVerde => "Reserva normal.",
         Componente.LedAmbar => "Reserva baja (por debajo del 25 % del volumen útil).",
         Componente.LedRojo => "Reserva crítica (por debajo del 10 %) o falla de lectura.",
-        Componente.Lcd => "Muestra el nivel, el volumen, el estado y la bomba en el lugar.",
+        Componente.Lcd => "Muestra lo más importante: los litros que quedan, el estado del tanque y en cuánto tiempo se acaba el agua.",
         _ => ""
     };
 

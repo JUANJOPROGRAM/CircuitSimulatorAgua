@@ -28,7 +28,7 @@ public sealed partial class EscenaTanque
     {
         ["SensorUltrasonico.TRIG"] = "D9", ["SensorUltrasonico.ECHO"] = "D10", ["Ds18b20.DATA"] = "D2", ["Rele.IN"] = "D7",
         ["Buzzer.SENAL"] = "D8", ["LedVerde.ANODO"] = "D3", ["LedAmbar.ANODO"] = "D5", ["LedRojo.ANODO"] = "D6",
-        ["Lcd.SDA"] = "A4", ["Lcd.SCL"] = "A5", ["Esp32.RX2"] = "D1"
+        ["Lcd.SDA"] = "A4", ["Lcd.SCL"] = "A5", ["Esp32.RX2"] = "D1", ["Esp32.TX2"] = "D0"
     };
 
     private enum Ext { Dupont, Jumper, Terminal, Hilo }
@@ -281,6 +281,10 @@ public sealed partial class EscenaTanque
             etiqueta: (new Vector3(Hoyo(46, true, 0).X, YEtiquetas, ZEtiquetas), "1k", 16.6f));
         NuevoCable("esp_rx2", "Esp32", [], new Rgb(30, 170, 140), Hoyo(50, true, 0), Ext.Jumper, espRx2, Ext.Dupont, ZLuegoX(31),
             etiqueta: (new Vector3(118, 33, espRx2.Z), "1k/2k→RX2", 26));
+        // Vuelta: la predicción del ESP32 llega al Arduino (RX, D0) para mostrarla en el LCD. 3,3 V bastan como nivel alto del UNO.
+        NuevoCable("esp_tx2", "Esp32", ["Arduino"], new Rgb(240, 90, 200), default, Ext.Dupont, espRx2 - new Vector3(0, 0, Uno.Paso), Ext.Dupont,
+            (a, b) => [new(a.X, 29, a.Z), new(a.X, 29, -39.5f), new(174, 29, -39.5f), new(174, 29, b.Z), new(b.X, 29, b.Z)], clave: "Esp32.TX2",
+            etiqueta: (new Vector3(118, 31, -39.5f), "TX2", 19));
         NuevoCable("esp_gnd_div", "Esp32", [], Negro, Hoyo(54, true, 2), Ext.Jumper, Riel(false, Hoyo(54, true, 2).X), Ext.Jumper, Plano);
         NuevoCable("esp_gnd", "Esp32", [], Negro, espGnd, Ext.Dupont, Riel(false, 75), Ext.Jumper, XLuegoZ(27));
         NuevoCableMundo("esp_usb", "Esp32", "Usb", 1.6f, new Rgb(20, 20, 22));

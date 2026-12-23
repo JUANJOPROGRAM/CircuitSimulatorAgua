@@ -46,11 +46,12 @@ const char* SERVIDOR_NTP  = "pool.ntp.org";
 
 // --- Predicción ---
 const int HORIZONTE_H = 168;                  // se simula hasta 7 días
+const int HORIZONTE_SIN_RED_H = 720;          // autonomía si no llega más agua: hasta 30 días
 const int VENTANA_H   = 24;                   // ventana móvil de consumo (baseline y lag24)
 
 // @seccion Conexión con el Arduino :: El ESP32 escucha por el pin GPIO16 (RX2) lo que el Arduino envía por su pin TX. Entre ambos va un divisor de tensión de 1 kΩ y 2 kΩ porque el Arduino trabaja a 5 V y el ESP32 a 3,3 V.
 const uint8_t PIN_RX2 = 16;                   // recibe del TX (D1) del Arduino
-const uint8_t PIN_TX2 = 17;                   // sin uso (el Arduino no recibe)
+const uint8_t PIN_TX2 = 17;                   // envía la predicción al RX (D0) del Arduino, para el LCD
 const unsigned long VELOCIDAD_SERIE = 9600UL;
 
 WiFiClient clienteWifi;
@@ -222,7 +223,8 @@ float predecirConsumo(const float* x) {
 // @seccion Predicción: tiempo hasta el vaciado :: Se simula hora a hora hacia el futuro: en cada hora el modelo estima el consumo y, si hay horario de abastecimiento, entra agua de la bomba. El tiempo al vaciado es la primera hora en que el volumen llega al mínimo.
 // Ec. (6): t_ML = min{k : suma(q_i - e_i) >= V_actual - V_min}. Devuelve horas, o -1 si no se vacía en el horizonte (o sin hora NTP).
 // Igual que Prediccion.cs: el volumen se limita a la capacidad y el modelo trabaja en su escala de referencia.
-float tiempoML(float vActual) {
+// Con conRed = false se supone que no llega más agua (e = 0): es la autonomía que se muestra si el tanque no llega a vaciarse.
+float tiempoML(float vActual, bool conRed, int horizonte) {
   struct tm ahora;
   if (!horaLocal(ahora)) return -1.0f;
   float vMin = volumenMinimo();
@@ -236,11 +238,11 @@ float tiempoML(float vActual) {
   float v = vActual;
   int horaBase = ahora.tm_hour;                     // t0 = hora actual truncada
   int dia0 = (ahora.tm_wday + 6) % 7;               // lunes = 0
-  for (int k = 1; k <= HORIZONTE_H; k++) {
+  for (int k = 1; k <= horizonte; k++) {
     int pasos = k - 1;
     int hora = (horaBase + pasos) % 24;
     int dia = (dia0 + (horaBase + pasos) / 24) % 7;
-    bool abast = hayAbastecimiento(hora);
+    bool abast = conRed && hayAbastecimiento(hora);
     float ang = 2.0f * PI * hora / 24.0f;
     float x[NUM_VARIABLES];
     x[0] = sinf(ang);
@@ -265,18 +267,33 @@ float tiempoML(float vActual) {
   return -1.0f;
 }
 
+// @seccion Enviar la predicción al Arduino :: El LCD está conectado al Arduino, así que el ESP32 le devuelve por el pin GPIO17 (TX2) las horas que faltan para quedarse sin agua. Si con el horario de la red el tanque no se vacía, manda cuánto duraría sin recibir más agua.
+// Formato: "T,<horas>"; -1 = sin predicción, 9999 = más de 30 días.
+void enviarPrediccion(float vActual, float tMl) {
+  struct tm ahora;
+  int horas = -1;
+  if (nHistorial > 0 && horaLocal(ahora)) {
+    float t = tMl >= 0 ? tMl : tiempoML(vActual, false, HORIZONTE_SIN_RED_H);
+    // La predicción cuenta desde el inicio de la hora actual: se descuentan los minutos ya pasados.
+    horas = t < 0 ? 9999 : (int)fmaxf(0.0f, roundf(t - ahora.tm_min / 60.0f));
+  }
+  Serial2.printf("T,%d\n", horas);
+}
+
 // @seccion Arranque y ciclo principal :: Al encender se prepara el puerto serie, el Wi-Fi y la hora. Luego, cada vez que llega una línea del Arduino, se actualiza el consumo, se calculan baseline y ML y se publica todo por MQTT.
 void procesarMedicion(const Medicion &m) {
   acumularConsumo(m, millis());
   publicar("alarma", m.alarma);
   publicar("bomba", m.bomba ? "1" : "0");
   if (!isnan(m.temperatura)) publicarNumero("temperatura", m.temperatura, 1);
-  if (!m.valida) return;                              // sin lectura no hay nivel ni predicción
+  if (!m.valida) { Serial2.print("T,-1\n"); return; }  // sin lectura no hay nivel ni predicción
   publicarNumero("nivel", m.nivel, 3);
   publicarNumero("volumen", m.volumen, 2);
   publicarNumero("caudal_neto", m.caudal, 3);
   publicarNumero("t_baseline", tiempoBaseline(m.volumen), 2);
-  publicarNumero("t_ml", tiempoML(m.volumen), 2);
+  float tMl = tiempoML(m.volumen, true, HORIZONTE_H);
+  publicarNumero("t_ml", tMl, 2);
+  enviarPrediccion(m.volumen, tMl);
 }
 
 void setup() {

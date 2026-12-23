@@ -45,6 +45,7 @@ const uint8_t PIN_BUZZER = 8;    // buzzer pasivo (se maneja con tone())
 const uint8_t PIN_TRIG   = 9;    // JSN-SR04T TRIG
 const uint8_t PIN_ECHO   = 10;   // JSN-SR04T ECHO
 // LCD I2C en A4 (SDA) y A5 (SCL), dirección 0x27. Serial TX (D1) -> RX2 del ESP32 (GPIO16) con divisor 1k/2k.
+// Serial RX (D0) <- TX2 del ESP32 (GPIO17), directo: devuelve la predicción que se muestra en el LCD.
 const uint8_t DIRECCION_LCD = 0x27;
 // Lógica del relé: el módulo con optoacoplador se activa con nivel BAJO en IN.
 const uint8_t RELE_ON  = LOW;    // bomba encendida
@@ -72,6 +73,9 @@ bool hayVolumenAnterior = false;
 Estado estadoAlarma = SIN_LECTURA;
 bool sobrellenado = false;          // h >= h_max + delta_h (el control falló)
 bool tempAusente = false;           // true si no se pudo leer el DS18B20
+const int SIN_PREDICCION = -1;
+int horasVaciado = SIN_PREDICCION;  // horas hasta quedarse sin agua, calculadas por el ESP32
+unsigned long tPrediccion = 0;      // instante en que llegó esa predicción
 
 void setup() {
   // La bomba debe quedar APAGADA desde el primer instante: se escribe el nivel antes de declarar la salida.
@@ -265,7 +269,7 @@ void actualizarBuzzer(unsigned long ahora) {
   }
 }
 
-// @seccion Mostrar en LEDs y pantalla :: Los LEDs dan el semáforo (verde normal, ámbar reserva baja, rojo crítico, alto o sin lectura). La pantalla LCD muestra el nivel en cm, el volumen en litros, el estado y si la bomba está encendida.
+// @seccion Mostrar en LEDs y pantalla :: Los LEDs dan el semáforo (verde normal, ámbar reserva baja, rojo crítico, alto o sin lectura). La pantalla LCD muestra lo más importante: arriba, los litros que quedan y el estado del tanque; abajo, en cuánto tiempo se acaba el agua según el ESP32.
 void escribirLinea(uint8_t fila, const char* texto) {
   char buf[17];
   snprintf(buf, sizeof(buf), "%-16s", texto);  // rellena con espacios hasta 16 caracteres
@@ -279,26 +283,59 @@ void actualizarLeds() {
   digitalWrite(PIN_LED_ROJO, (estadoAlarma == CRITICO || estadoAlarma == ALTO || estadoAlarma == SIN_LECTURA) ? HIGH : LOW);
 }
 
-void actualizarLcd(bool lecturaValida, float nivel, float volumen) {
-  char l1[17], l2[17], nb[10], vb[10];
+// Línea 1: litros a la izquierda y estado a la derecha. Ej.: "18 L      NORMAL"
+// Línea 2: cuándo se acaba el agua.                      Ej.: "Acaba en 1d 11h"
+void actualizarLcd(bool lecturaValida, float volumen) {
+  char litros[9] = "-- L", linea[17], num[8];
   if (lecturaValida) {
-    dtostrf(nivel * 100.0f, 1, 1, nb);   // nivel en cm
-    dtostrf(volumen, 1, 0, vb);          // volumen en litros
-    snprintf(l1, sizeof(l1), "N:%scm V:%sL", nb, vb);
-  } else {
-    snprintf(l1, sizeof(l1), "N:---cm V:---L");
+    bool enM3 = volumen >= 10000.0f;
+    dtostrf(enM3 ? volumen / 1000.0f : volumen, 1, 0, num);
+    snprintf(litros, sizeof(litros), enM3 ? "%s m3" : "%s L", num);
   }
-  const char* est = "SIN LECT";
+  const char* est = "SIN LECTURA";
   switch (estadoAlarma) {
-    case NORMAL: est = "Normal"; break;
-    case BAJO: est = "BAJO"; break;
+    case NORMAL: est = "NORMAL"; break;
+    case BAJO: est = "POCA AGUA"; break;
     case CRITICO: est = "CRITICO"; break;
-    case ALTO: est = "ALTO"; break;
+    case ALTO: est = sobrellenado ? "REBOSE!" : "LLENO"; break;
     default: break;
   }
-  snprintf(l2, sizeof(l2), "%s B:%s", est, bombaOn ? "ON" : "OFF");
-  escribirLinea(0, l1);
-  escribirLinea(1, l2);
+  memset(linea, ' ', 16);                              // litros a la izquierda, estado a la derecha
+  memcpy(linea, litros, strlen(litros));
+  strcpy(linea + 16 - strlen(est), est);
+  escribirLinea(0, linea);
+
+  int h = horasVaciado;
+  if (!lecturaValida || h < 0 || millis() - tPrediccion > 60000UL) strcpy(linea, "Sin prediccion"); // sin noticias del ESP32
+  else if (h >= 9999) strcpy(linea, "Acaba en +30 d");
+  else if (h == 0) strcpy(linea, lcdAguaAcabada(volumen) ? "Agua acabada" : "Acaba en <1 h");
+  else if (h < 24) snprintf(linea, sizeof(linea), "Acaba en %d h", h);
+  else snprintf(linea, sizeof(linea), "Acaba en %dd %dh", h / 24, h % 24);
+  escribirLinea(1, linea);
+}
+
+// Queda solo la reserva mínima (V_min = 10 % del volumen útil, igual que en el ESP32)
+bool lcdAguaAcabada(float volumen) {
+  return volumen <= UMBRAL_CRITICO * volumenUtil();
+}
+
+// @seccion Recibir la predicción del ESP32 :: Después de cada medición, el ESP32 contesta por el pin D0 con una línea corta, por ejemplo «T,35»: faltan 35 horas para quedarse sin agua. Se guarda para mostrarla en el LCD.
+void leerPrediccion() {
+  static char buf[12];
+  static uint8_t n = 0;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\r') continue;
+    if (c == '\n') {
+      buf[n] = '\0';
+      n = 0;
+      if (buf[0] == 'T' && buf[1] == ',') {
+        horasVaciado = atoi(buf + 2);
+        tPrediccion = millis();
+      }
+    } else if (n < sizeof(buf) - 1) buf[n++] = c;
+    else n = 0;                       // línea demasiado larga: se descarta
+  }
 }
 
 // @seccion Enviar los datos al ESP32 :: Cada medición se manda por el cable serie como una línea de texto separada por comas (formato CSV, Tabla IX del informe). El ESP32 la lee y la publica por Wi-Fi.
@@ -343,13 +380,14 @@ void procesarMedicion() {
   controlarBomba(valida, nivel);
   elegirPatron();
   actualizarLeds();
-  actualizarLcd(valida, nivel, volumen);
+  actualizarLcd(valida, volumen);
   enviarCsv(ahora, valida, distancia, temp, nivel, volumen, caudal);
 }
 
 void loop() {
   unsigned long ahora = millis();
   actualizarBuzzer(ahora);
+  leerPrediccion();
 
   // Empezar una medición cuando toca (cada INTERVALO_MUESTREO_MS)
   if (!midiendo && ahora - tUltimoCiclo >= INTERVALO_MUESTREO_MS) {

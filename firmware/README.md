@@ -23,14 +23,19 @@ Cada bloque lógico empieza con `// @seccion <Título> :: <explicación sencilla
 | LCD 16x2 I2C | SDA | A4 | dirección 0x27 |
 | LCD 16x2 I2C | SCL | A5 | |
 | ESP32 | RX2 (GPIO16) | TX (D1) | divisor: D1 - 1 kOhm - GPIO16 - 2 kOhm - GND (5 V a ~3,3 V) |
+| ESP32 | TX2 (GPIO17) | RX (D0) | directo; devuelve la predicción para el LCD |
 
-Todos los GND en común. Desconectar el cable del TX (D1) al cargar el sketch por USB si da errores de carga.
+Todos los GND en común. **Desconectar los cables de D0 y D1 al cargar el sketch por USB**: comparten línea con el USB y la carga falla.
 
 ## Datos que envía el Arduino (CSV, 9600 baudios, cada 10 s)
 
 `timestamp(ms),distancia(m),temperatura(C),nivel(m),volumen(L),caudal_neto(L/min),bomba(0/1),estado_alarma`
 
 Las líneas que empiezan con `#` son avisos y se ignoran. Si la lectura no es válida, distancia, nivel, volumen y caudal van vacíos y el estado es `SIN_LECTURA`.
+
+## Datos que devuelve el ESP32 (para el LCD)
+
+`T,<horas>`: horas hasta quedarse sin agua; `-1` = sin predicción, `9999` = más de 30 días. El LCD muestra arriba los litros y el estado, y abajo «Acaba en 1d 11h». Si pasa 1 minuto sin noticias, muestra «Sin prediccion». El ESP32 usa la regresión lineal y no aprende el gasto de cada casa como la app, así que su estimación puede diferir.
 
 ## Tópicos MQTT (ESP32)
 

@@ -219,7 +219,7 @@ internal static class TexturasCircuito
             {
                 p.Circle(X(x), X(z), X(.95), Oro.With());
                 p.Circle(X(x), X(z), X(.45), C(30, 30, 34).With());
-                var usado = nombre is "RX2" or "GND";
+                var usado = nombre is "RX2" or "TX2" or "GND";
                 const double letra = 22;
                 var ancho = nombre.Length * letra * .56;
                 p.Text(nombre, X(x) + lado * (X(1.5) + ancho / 2), X(z), letra, (usado ? Ambar : Blanco).With(.95), "Bahnschrift", center: true);

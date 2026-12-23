@@ -177,8 +177,7 @@ public sealed partial class MainWindow : Window
     {
         // Sin ESP32 (o mal conectado) no hay predicción. Si con el horario de la red el tanque no llega a vaciarse, se muestra
         // la autonomía que calcula la IA: cuándo se vaciaría si dejara de llegar agua. Así siempre hay una fecha.
-        var esp32Ok = _sim.Presente(Componente.Esp32) && _sim.Conexiones.Where(c => c.Componente == Componente.Esp32).All(c => c.Correcta);
-        var hayPrediccion = _sim.TiempoBaselineH is not null || esp32Ok;
+        var hayPrediccion = _sim.TiempoBaselineH is not null || _sim.Esp32Ok;
         if (!hayPrediccion)
         {
             TMlFecha.Text = "Sin predicción";
@@ -219,7 +218,7 @@ public sealed partial class MainWindow : Window
     {
         if (horas <= 0) return ("Ya se acabó", "");
         var fin = _sim.Reloj.Date.AddHours(_sim.Reloj.Hour + horas);
-        var falta = (int)Math.Round((fin - _sim.Reloj).TotalHours);
+        var falta = Prediccion.HorasRestantes(_sim.Reloj, horas);
         var texto = falta switch
         {
             < 1 => "En menos de 1 hora",
@@ -377,8 +376,25 @@ public sealed partial class MainWindow : Window
 
     // ---- Gráficos en vivo (Polyline nativas de WinUI, sin bibliotecas externas) ------------------------------------
 
+    private bool _graficosAbiertos, _graficosAmpliados;
+
+    private void Graficos_Click(object sender, RoutedEventArgs e) { _graficosAbiertos = !_graficosAbiertos; AjustarGraficos(); }
+    private void AmpliarGraficos_Click(object sender, RoutedEventArgs e) { _graficosAmpliados = !_graficosAmpliados; AjustarGraficos(); }
+
+    /// <summary>Panel inferior: plegado (solo la barra), abierto o ampliado a media ventana. Plegado, el modelo 3D usa ese espacio.</summary>
+    private void AjustarGraficos()
+    {
+        GraficosContenido.Visibility = AmpliarBoton.Visibility = _graficosAbiertos ? Visibility.Visible : Visibility.Collapsed;
+        GraficosContenido.Height = _graficosAmpliados ? Math.Max(170, Content.ActualSize.Y * .5) : 170;
+        GraficosFlecha.Glyph = _graficosAbiertos ? "\uE70D" : "\uE70E";
+        GraficosAccion.Text = _graficosAbiertos ? "Ocultar" : "Mostrar";
+        AmpliarTexto.Text = _graficosAmpliados ? "Reducir" : "Ampliar";
+        AmpliarIcono.Glyph = _graficosAmpliados ? "\uE73F" : "\uE740";
+    }
+
     private void DibujarGraficos()
     {
+        if (!_graficosAbiertos) return;
         var desde = _sim.Reloj.AddHours(-24);
         var muestras = _sim.Historial.Where(m => m.Reloj >= desde).ToList();
         if (muestras.Count > 400) muestras = muestras.Where((_, i) => i % (muestras.Count / 400 + 1) == 0).ToList();

@@ -29,7 +29,7 @@ public static class Guia
         ("bomba", "#3DDC84", "4. Llena el tanque sin que rebose",
             "Cuando llega agua de la red, el Arduino enciende la minibomba a través del relé y la apaga sola al llegar al nivel máximo. Si el relé falla, el tanque rebosa: puedes probarlo quitándolo."),
         ("ia", "#B07CFF", "5. Predice cuándo se vaciará",
-            "El ESP32 envía los datos y un modelo de inteligencia artificial aprende cuánta agua gasta esta casa y a qué horas. Con eso estima en cuánto tiempo se acabará el agua, y lo recalcula cada vez que el tanque se llena. Lo ves en la tarjeta morada «¿Cuándo se acaba el agua?»."),
+            "El ESP32 envía los datos y un modelo de inteligencia artificial aprende cuánta agua gasta esta casa y a qué horas. Con eso estima en cuánto tiempo se acabará el agua, y lo recalcula cada vez que el tanque se llena. Lo ves en la tarjeta morada «¿Cuándo se acaba el agua?» y en la pantalla LCD."),
     ];
 
     private static readonly string[] Pruebas =

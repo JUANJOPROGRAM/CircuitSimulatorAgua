@@ -3,6 +3,9 @@ namespace AguaTanques.Domain;
 /// <summary>Tiempo hasta el vaciado: método de referencia (ec. 5) y modelo de ML (ec. 6).</summary>
 public static class Prediccion
 {
+    /// <summary>La IA predice por horas completas desde el inicio de la hora actual: horas que faltan contadas desde el reloj.</summary>
+    public static int HorasRestantes(DateTime reloj, double horas) => (int)Math.Round((reloj.Date.AddHours(reloj.Hour + horas) - reloj).TotalHours);
+
     /// <summary>Ec. (5): t_ref = (V_actual − V_min)/q̄ [h]; q̄ = media de las últimas 24 h del historial [L/h]. null si q̄ ≤ 0.</summary>
     public static double? TiempoBaseline(double vActual, double vMin, IReadOnlyList<double> historial24h)
     {
